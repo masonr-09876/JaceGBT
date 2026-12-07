@@ -89,7 +89,7 @@ function addMessage(role, text) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
   el.innerHTML =
-    `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="/logo.svg" alt="">'}</div>` +
+    `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="/logo.png" alt="">'}</div>` +
     `<div class="content" style="flex:1;min-width:0"><div class="name">${role === "user" ? "You" : "JaceGBT"}</div><div class="body"></div></div>`;
   const body = el.querySelector(".body");
   if (role === "user") body.textContent = text;
