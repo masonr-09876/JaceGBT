@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JaceGBT</title>
+  <meta name="description" content="JaceGBT — your AI assistant." />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      <img src="/logo.svg" alt="" width="28" height="28" />
+      <span>JaceGBT</span>
+    </div>
+    <button id="newChat" class="new-chat">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      New chat
+    </button>
+    <nav id="history"></nav>
+    <div class="sidebar-foot">Powered by Gemini</div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn" aria-label="Toggle sidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <h1 id="chatTitle">JaceGBT</h1>
+    </header>
+
+    <section id="messages">
+      <div id="welcome" class="welcome">
+        <img src="/logo.svg" alt="" width="64" height="64" />
+        <h2>Hey, I'm <span class="grad">JaceGBT</span></h2>
+        <p>Ask me anything — code, ideas, homework, writing.</p>
+        <div class="suggestions">
+          <button>Explain quantum computing like I'm 10</button>
+          <button>Write a Python script to rename files</button>
+          <button>Give me 5 startup ideas for students</button>
+          <button>Help me write a cover letter</button>
+        </div>
+      </div>
+    </section>
+
+    <form id="composer">
+      <div class="input-wrap">
+        <textarea id="input" rows="1" placeholder="Message JaceGBT…" autofocus></textarea>
+        <button id="sendBtn" type="submit" aria-label="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <p class="disclaimer">JaceGBT can make mistakes. Double-check important info.</p>
+    </form>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
