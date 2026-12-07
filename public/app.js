@@ -89,7 +89,7 @@ function addMessage(role, text) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
   el.innerHTML =
-    `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="/logo.png" alt="">'}</div>` +
+    `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="logo.png" alt="">'}</div>` +
     `<div class="content" style="flex:1;min-width:0"><div class="name">${role === "user" ? "You" : "JaceGBT"}</div><div class="body"></div></div>`;
   const body = el.querySelector(".body");
   if (role === "user") body.textContent = text;
@@ -145,7 +145,7 @@ async function send(text) {
   const body = addMessage("assistant", "");
   let reply = "";
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: chat.messages }),

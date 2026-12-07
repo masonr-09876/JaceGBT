@@ -1,0 +1,82 @@
+// JaceGBT API — Cloudflare Worker that hides the Gemini key from the public
+// GitHub Pages site. Set the key with:  wrangler secret put GEMINI_API_KEY
+const MODEL_DEFAULT = "gemini-3.5-flash-lite";
+const ALLOWED_ORIGINS = ["https://masonr-09876.github.io", "http://localhost:3000"];
+const SYSTEM_PROMPT =
+  "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
+  "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps.";
+
+function cors(origin) {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const headers = cors(origin);
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") return new Response(null, { headers });
+    if (request.method !== "POST" || url.pathname !== "/api/chat")
+      return new Response("Not found", { status: 404, headers });
+    if (!ALLOWED_ORIGINS.includes(origin))
+      return new Response("Forbidden", { status: 403, headers });
+
+    let messages;
+    try {
+      ({ messages } = await request.json());
+      if (!Array.isArray(messages) || messages.length === 0) throw 0;
+    } catch {
+      return Response.json({ error: "Invalid request" }, { status: 400, headers });
+    }
+
+    const contents = messages.slice(-40).map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(m.text || "").slice(0, 20000) }],
+    }));
+
+    const model = env.GEMINI_MODEL || MODEL_DEFAULT;
+    const upstream = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents }),
+      }
+    );
+    if (!upstream.ok) {
+      console.log("Gemini error", upstream.status, await upstream.text());
+      return Response.json({ error: `AI service error (${upstream.status})` }, { status: 502, headers });
+    }
+
+    // Convert Gemini SSE into a plain-text stream
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let buffer = "";
+    const transform = new TransformStream({
+      transform(chunk, controller) {
+        buffer += decoder.decode(chunk, { stream: true });
+        let idx;
+        while ((idx = buffer.indexOf("\n")) !== -1) {
+          const line = buffer.slice(0, idx).trim();
+          buffer = buffer.slice(idx + 1);
+          if (!line.startsWith("data:")) continue;
+          try {
+            const parts = JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts || [];
+            const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+            if (text) controller.enqueue(encoder.encode(text));
+          } catch {}
+        }
+      },
+    });
+
+    return new Response(upstream.body.pipeThrough(transform), {
+      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
+    });
+  },
+};
