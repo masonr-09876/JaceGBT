@@ -145,6 +145,8 @@ async function send(text) {
   const body = addMessage("assistant", "");
   let reply = "";
   try {
+    if ((window.JACEGBT_API || "").includes("PLACEHOLDER"))
+      throw new Error("JaceGBT's AI server isn't connected yet. Check back soon!");
     const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
