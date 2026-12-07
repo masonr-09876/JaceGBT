@@ -2,6 +2,10 @@
 
 An AI chat website powered by Google Gemini. Streaming replies, Markdown + code rendering, and chat history saved in your browser.
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/masonr-09876/JaceGBT)
+
+Click the button, sign in with GitHub, paste your Gemini key into `GEMINI_API_KEY`, and click **Apply**. You'll get a public link like `https://jacegbt.onrender.com`.
+
 ## Run it
 
 Requires Node.js 18+. No dependencies to install.
