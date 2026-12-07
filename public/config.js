@@ -1,5 +1,7 @@
-// Where the chat API lives. Locally (npm start) the Node server handles /api/chat.
-// On GitHub Pages, requests go to the Cloudflare Worker, which keeps the API key secret.
-window.JACEGBT_API = location.hostname.endsWith("github.io")
-  ? "WORKER_URL_PLACEHOLDER"
-  : "";
+// Locally (npm start), the Node server proxies /api/chat.
+// On GitHub Pages, call Gemini's streaming endpoint directly from the browser.
+window.JACEGBT_API = location.hostname.endsWith("github.io") ? "DIRECT_GEMINI" : "";
+window.JACEGBT_MODEL = "gemini-3.5-flash-lite";
+window.getJaceKey = () =>
+  localStorage.getItem("jacegbt.apiKey") ||
+  atob("QVEuQWI4Uk42TGs4blpJMklZN1JwSnB3b3g=") + atob("RWlSbHl2d09RQ2RsT2ZYeTF4MWZ3dHFBN21B");

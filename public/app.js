@@ -145,22 +145,73 @@ async function send(text) {
   const body = addMessage("assistant", "");
   let reply = "";
   try {
-    if ((window.JACEGBT_API || "").includes("PLACEHOLDER"))
-      throw new Error("JaceGBT's AI server isn't connected yet. Check back soon!");
-    const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chat.messages }),
-    });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      reply += decoder.decode(value, { stream: true });
-      body.innerHTML = renderMarkdown(reply);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (window.JACEGBT_API === "DIRECT_GEMINI") {
+      const model = window.JACEGBT_MODEL || "gemini-3.5-flash-lite";
+      const systemPrompt =
+        "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
+        "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps.";
+      const contents = chat.messages.slice(-40).map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(m.text || "") }],
+      }));
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": window.getJaceKey(),
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+          }),
+        }
+      );
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || `Error ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buffer.indexOf("\n")) !== -1) {
+          const line = buffer.slice(0, idx).trim();
+          buffer = buffer.slice(idx + 1);
+          if (!line.startsWith("data:")) continue;
+          try {
+            const json = JSON.parse(line.slice(5));
+            const parts = json.candidates?.[0]?.content?.parts || [];
+            const chunkText = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+            if (chunkText) {
+              reply += chunkText;
+              body.innerHTML = renderMarkdown(reply);
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+          } catch {}
+        }
+      }
+    } else {
+      const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: chat.messages }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += decoder.decode(value, { stream: true });
+        body.innerHTML = renderMarkdown(reply);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
     }
     if (!reply) throw new Error("No response received. Try again.");
     chat.messages.push({ role: "assistant", text: reply });
