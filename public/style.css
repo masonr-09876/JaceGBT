@@ -134,14 +134,53 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 .typing span:nth-child(3) { animation-delay: 0.4s; }
 .error { color: #ff6b81; }
 
+/* Pictures in chat */
+.msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.user-pic {
+  max-width: 320px; max-height: 260px; border-radius: 12px;
+  border: 1px solid var(--border); object-fit: cover; display: block;
+}
+.chat-pic {
+  margin: 10px 0 12px; display: inline-flex; flex-direction: column; gap: 6px;
+  max-width: 100%;
+}
+.chat-pic img {
+  max-width: min(460px, 100%); border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(192, 79, 216, 0.18);
+  background: var(--panel-2); min-height: 120px; display: block;
+}
+.pic-dl { font-size: 12px; color: var(--muted); text-decoration: none; align-self: flex-start; }
+.pic-dl:hover { color: var(--accent-2); text-decoration: underline; }
+
 /* Composer */
 #composer { padding: 10px 16px 14px; }
 .input-wrap {
-  max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px;
+  max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-  padding: 10px 10px 10px 16px; transition: border-color 0.15s, box-shadow 0.15s;
+  padding: 10px 10px 10px 12px; transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(192, 79, 216, 0.15); }
+.input-row { display: flex; align-items: flex-end; gap: 8px; }
+.img-preview { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 4px; }
+.img-preview[hidden] { display: none; }
+.preview-thumb { position: relative; width: 64px; height: 64px; }
+.preview-thumb img {
+  width: 64px; height: 64px; object-fit: cover; border-radius: 10px;
+  border: 1px solid var(--border); display: block;
+}
+.preview-thumb .remove-pic {
+  position: absolute; top: -6px; right: -6px; width: 20px; height: 20px;
+  border-radius: 50%; border: 1px solid var(--border); background: var(--panel-2);
+  color: var(--text); font-size: 11px; line-height: 1; display: grid; place-items: center; padding: 0;
+}
+.preview-thumb .remove-pic:hover { background: #ff6b81; color: #fff; border-color: #ff6b81; }
+.attach-btn {
+  width: 36px; height: 36px; border-radius: 10px; border: none; flex-shrink: 0;
+  background: none; color: var(--muted); display: grid; place-items: center;
+  transition: background 0.15s, color 0.15s;
+}
+.attach-btn:hover { background: var(--panel-2); color: var(--accent-2); }
 #input {
   flex: 1; resize: none; border: none; outline: none; background: none; color: var(--text);
   font: inherit; font-size: 15px; line-height: 1.5; max-height: 200px; padding: 6px 0;

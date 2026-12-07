@@ -1,18 +1,33 @@
-// JaceGBT front-end: chat state (localStorage), streaming, and a tiny Markdown renderer.
+// JaceGBT front-end: chat state (localStorage), streaming, pictures, and a tiny Markdown renderer.
 const $ = (s) => document.querySelector(s);
 const messagesEl = $("#messages");
 const input = $("#input");
 const sendBtn = $("#sendBtn");
 const historyEl = $("#history");
 const titleEl = $("#chatTitle");
+const imgBtn = $("#imgBtn");
+const imgInput = $("#imgInput");
+const imgPreview = $("#imgPreview");
 const welcomeHTML = $("#welcome").outerHTML;
+
+const SYSTEM_PROMPT =
+  "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
+  "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps. " +
+  "Whenever the user asks you to generate, draw, create, or show a picture, image, or photo, include a Markdown image tag at the end of your response in this exact format: " +
+  "![description](https://image.pollinations.ai/prompt/URL_ENCODED_DETAILED_PROMPT?width=768&height=512&nologo=true) " +
+  "where URL_ENCODED_DETAILED_PROMPT is a vivid visual description with spaces encoded as %20.";
 
 const STORE_KEY = "jacegbt.chats";
 let chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let currentId = null;
 let busy = false;
+let pendingImages = [];
 
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(chats));
+const save = () => {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(chats));
+  } catch {}
+};
 const current = () => chats.find((c) => c.id === currentId);
 
 // ---------- Markdown ----------
@@ -21,6 +36,10 @@ function escapeHTML(s) {
 }
 function inline(s) {
   return s
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, (_, alt, url) => {
+      const cleanUrl = url.trim().replace(/\s+/g, "%20");
+      return `<figure class="chat-pic"><img src="${cleanUrl}" alt="${alt}" loading="lazy" /><a class="pic-dl" href="${cleanUrl}" target="_blank" rel="noopener">Open full picture ↗</a></figure>`;
+    })
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
@@ -65,6 +84,87 @@ function renderMarkdown(src) {
   return html.replace(/\u0000(\d+)\u0000/g, (_, n) => blocks[+n]);
 }
 
+function updateBodyMarkdown(body, md) {
+  const tmp = document.createElement("div");
+  tmp.innerHTML = renderMarkdown(md);
+  const existingImgs = new Map();
+  body.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src");
+    if (src) existingImgs.set(src, img);
+  });
+  tmp.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src");
+    const prev = src && existingImgs.get(src);
+    if (prev) img.replaceWith(prev);
+  });
+  body.replaceChildren(...tmp.childNodes);
+}
+
+// ---------- Pictures ----------
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1024;
+        let { width, height } = img;
+        if (width > max || height > max) {
+          if (width > height) {
+            height = Math.round((height * max) / width);
+            width = max;
+          } else {
+            width = Math.round((width * max) / height);
+            height = max;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        resolve({ mimeType: "image/jpeg", data: dataUrl.split(",")[1] });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPendingImages() {
+  if (!imgPreview) return;
+  imgPreview.innerHTML = "";
+  imgPreview.hidden = pendingImages.length === 0;
+  pendingImages.forEach((img, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = "preview-thumb";
+    wrap.innerHTML =
+      `<img src="data:${img.mimeType};base64,${img.data}" alt="Preview">` +
+      `<button type="button" class="remove-pic" aria-label="Remove picture">✕</button>`;
+    wrap.querySelector(".remove-pic").onclick = () => {
+      pendingImages.splice(idx, 1);
+      renderPendingImages();
+      updateSend();
+    };
+    imgPreview.appendChild(wrap);
+  });
+}
+
+async function addFiles(fileList) {
+  const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+  for (const file of files) {
+    if (pendingImages.length >= 4) break;
+    try {
+      const img = await compressImage(file);
+      pendingImages.push(img);
+    } catch {}
+  }
+  renderPendingImages();
+  updateSend();
+}
+
 // ---------- UI ----------
 function renderHistory() {
   historyEl.innerHTML = "";
@@ -84,7 +184,7 @@ function renderHistory() {
   }
 }
 
-function addMessage(role, text) {
+function addMessage(role, text, images = []) {
   $("#welcome")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
@@ -92,8 +192,27 @@ function addMessage(role, text) {
     `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="logo.png" alt="">'}</div>` +
     `<div class="content" style="flex:1;min-width:0"><div class="name">${role === "user" ? "You" : "JaceGBT"}</div><div class="body"></div></div>`;
   const body = el.querySelector(".body");
-  if (role === "user") body.textContent = text;
-  else body.innerHTML = text ? renderMarkdown(text) : '<div class="typing"><span></span><span></span><span></span></div>';
+  if (role === "user") {
+    if (images && images.length) {
+      const pics = document.createElement("div");
+      pics.className = "msg-images";
+      for (const img of images) {
+        const pic = document.createElement("img");
+        pic.className = "user-pic";
+        pic.src = `data:${img.mimeType};base64,${img.data}`;
+        pic.alt = "Uploaded picture";
+        pics.appendChild(pic);
+      }
+      body.appendChild(pics);
+    }
+    if (text) {
+      const txt = document.createElement("div");
+      txt.textContent = text;
+      body.appendChild(txt);
+    }
+  } else {
+    body.innerHTML = text ? renderMarkdown(text) : '<div class="typing"><span></span><span></span><span></span></div>';
+  }
   messagesEl.appendChild(el);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   return body;
@@ -117,28 +236,32 @@ function openChat(id) {
   const c = current();
   messagesEl.innerHTML = "";
   titleEl.textContent = c.title;
-  c.messages.forEach((m) => addMessage(m.role, m.text));
+  c.messages.forEach((m) => addMessage(m.role, m.text, m.images));
   renderHistory();
   if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 }
 
 async function send(text) {
-  text = text.trim();
-  if (!text || busy) return;
+  text = (text || "").trim();
+  if ((!text && pendingImages.length === 0) || busy) return;
   busy = true;
+
+  const images = pendingImages.slice();
+  pendingImages = [];
+  renderPendingImages();
   updateSend();
 
   if (!current()) {
-    const c = { id: Date.now().toString(36), title: text.slice(0, 40), messages: [] };
+    const c = { id: Date.now().toString(36), title: (text || "Picture chat").slice(0, 40), messages: [] };
     chats.unshift(c);
     currentId = c.id;
     titleEl.textContent = c.title;
   }
   const chat = current();
-  chat.messages.push({ role: "user", text });
+  chat.messages.push({ role: "user", text, ...(images.length ? { images } : {}) });
   save();
   renderHistory();
-  addMessage("user", text);
+  addMessage("user", text, images);
   input.value = "";
   autosize();
 
@@ -147,13 +270,19 @@ async function send(text) {
   try {
     if (window.JACEGBT_API === "DIRECT_GEMINI") {
       const model = window.JACEGBT_MODEL || "gemini-3.5-flash-lite";
-      const systemPrompt =
-        "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
-        "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps.";
-      const contents = chat.messages.slice(-40).map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(m.text || "") }],
-      }));
+      const contents = chat.messages.slice(-40).map((m) => {
+        const parts = [];
+        if (Array.isArray(m.images)) {
+          for (const img of m.images) {
+            parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+          }
+        }
+        parts.push({ text: String(m.text || (parts.length ? "Describe this picture." : "")) });
+        return {
+          role: m.role === "assistant" ? "model" : "user",
+          parts,
+        };
+      });
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
         {
@@ -163,7 +292,7 @@ async function send(text) {
             "x-goog-api-key": window.getJaceKey(),
           },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents,
           }),
         }
@@ -190,7 +319,7 @@ async function send(text) {
             const chunkText = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
             if (chunkText) {
               reply += chunkText;
-              body.innerHTML = renderMarkdown(reply);
+              updateBodyMarkdown(body, reply);
               messagesEl.scrollTop = messagesEl.scrollHeight;
             }
           } catch {}
@@ -209,7 +338,7 @@ async function send(text) {
         const { done, value } = await reader.read();
         if (done) break;
         reply += decoder.decode(value, { stream: true });
-        body.innerHTML = renderMarkdown(reply);
+        updateBodyMarkdown(body, reply);
         messagesEl.scrollTop = messagesEl.scrollHeight;
       }
     }
@@ -232,7 +361,7 @@ function autosize() {
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   updateSend();
 }
-function updateSend() { sendBtn.disabled = busy || !input.value.trim(); }
+function updateSend() { sendBtn.disabled = busy || (!input.value.trim() && pendingImages.length === 0); }
 
 // ---------- Events ----------
 $("#composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
@@ -240,6 +369,27 @@ input.addEventListener("input", autosize);
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
 });
+imgBtn.addEventListener("click", () => imgInput.click());
+imgInput.addEventListener("change", () => {
+  addFiles(imgInput.files);
+  imgInput.value = "";
+});
+input.addEventListener("paste", (e) => {
+  const files = [];
+  for (const item of e.clipboardData?.items || []) {
+    if (item.type.startsWith("image/")) {
+      const f = item.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (files.length) addFiles(files);
+});
+document.body.addEventListener("dragover", (e) => e.preventDefault());
+document.body.addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+});
+
 $("#newChat").onclick = newChat;
 $("#menuBtn").onclick = () => document.body.classList.toggle("sidebar-hidden");
 messagesEl.addEventListener("click", (e) => {

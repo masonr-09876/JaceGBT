@@ -4,7 +4,10 @@ const MODEL_DEFAULT = "gemini-3.5-flash-lite";
 const ALLOWED_ORIGINS = ["https://masonr-09876.github.io", "http://localhost:3000"];
 const SYSTEM_PROMPT =
   "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
-  "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps.";
+  "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps. " +
+  "Whenever the user asks you to generate, draw, create, or show a picture, image, or photo, include a Markdown image tag at the end of your response in this exact format: " +
+  "![description](https://image.pollinations.ai/prompt/URL_ENCODED_DETAILED_PROMPT?width=768&height=512&nologo=true) " +
+  "where URL_ENCODED_DETAILED_PROMPT is a vivid visual description with spaces encoded as %20.";
 
 function cors(origin) {
   return {
@@ -35,10 +38,21 @@ export default {
       return Response.json({ error: "Invalid request" }, { status: 400, headers });
     }
 
-    const contents = messages.slice(-40).map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: String(m.text || "").slice(0, 20000) }],
-    }));
+    const contents = messages.slice(-40).map((m) => {
+      const parts = [];
+      if (Array.isArray(m.images)) {
+        for (const img of m.images.slice(0, 5)) {
+          if (img?.mimeType && img?.data) {
+            parts.push({ inlineData: { mimeType: String(img.mimeType), data: String(img.data) } });
+          }
+        }
+      }
+      parts.push({ text: String(m.text || (parts.length ? "Describe this picture." : "")).slice(0, 20000) });
+      return {
+        role: m.role === "assistant" ? "model" : "user",
+        parts,
+      };
+    });
 
     const model = env.GEMINI_MODEL || MODEL_DEFAULT;
     const upstream = await fetch(
