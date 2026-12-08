@@ -1,4 +1,4 @@
-// JaceGBT front-end: chat state (localStorage), streaming, pictures, and a tiny Markdown renderer.
+// JaceGBT front-end: chat state (localStorage), model selector, streaming, pictures, and a tiny Markdown renderer.
 const $ = (s) => document.querySelector(s);
 const messagesEl = $("#messages");
 const input = $("#input");
@@ -8,14 +8,48 @@ const titleEl = $("#chatTitle");
 const imgBtn = $("#imgBtn");
 const imgInput = $("#imgInput");
 const imgPreview = $("#imgPreview");
+const modelSelect = $("#modelSelect");
 const welcomeHTML = $("#welcome").outerHTML;
 
-const SYSTEM_PROMPT =
-  "You are JaceGBT, a friendly, sharp and helpful AI assistant. " +
+const BASE_INSTRUCTIONS =
   "Answer clearly and concisely. Use Markdown (headings, lists, code blocks) when it helps. " +
   "Whenever the user asks you to generate, draw, create, or show a picture, image, or photo, include a Markdown image tag at the end of your response in this exact format: " +
   "![description](https://image.pollinations.ai/prompt/URL_ENCODED_DETAILED_PROMPT?width=768&height=512&nologo=true) " +
   "where URL_ENCODED_DETAILED_PROMPT is a vivid visual description with spaces encoded as %20.";
+
+const MODELS = {
+  "JaceGBT.FEM 1.0": {
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGBT, running on the JaceGBT.FEM 1.0 model — a friendly, expressive, sharp and helpful AI assistant. If asked what model you are, say you are JaceGBT.FEM 1.0.",
+  },
+  "JaceGBT.FEM 1.5 Pro": {
+    apiModel: "gemini-3.5-flash",
+    prompt:
+      "You are JaceGBT, running on the JaceGBT.FEM 1.5 Pro model — an advanced reasoning, coding, and deep-thinking AI assistant. If asked what model you are, say you are JaceGBT.FEM 1.5 Pro.",
+  },
+  "JaceGBT.Creative": {
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGBT, running on the JaceGBT.Creative model — an imaginative, artistic, and playful AI assistant for stories, ideas, and pictures. If asked what model you are, say you are JaceGBT.Creative.",
+  },
+  "JaceGBT.Mini": {
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGBT, running on the JaceGBT.Mini model — an ultra-fast, concise AI assistant that gives short, punchy answers. If asked what model you are, say you are JaceGBT.Mini.",
+  },
+};
+
+const MODEL_KEY = "jacegbt.model";
+if (modelSelect) {
+  const savedModel = localStorage.getItem(MODEL_KEY);
+  modelSelect.value = savedModel && MODELS[savedModel] ? savedModel : "JaceGBT.FEM 1.0";
+  modelSelect.addEventListener("change", () => {
+    try {
+      localStorage.setItem(MODEL_KEY, modelSelect.value);
+    } catch {}
+  });
+}
 
 const STORE_KEY = "jacegbt.chats";
 let chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
@@ -184,13 +218,17 @@ function renderHistory() {
   }
 }
 
-function addMessage(role, text, images = []) {
+function addMessage(role, text, images = [], modelName) {
   $("#welcome")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
+  const label =
+    role === "user"
+      ? "You"
+      : `JaceGBT <span class="model-badge">${escapeHTML(modelName || modelSelect?.value || "JaceGBT.FEM 1.0")}</span>`;
   el.innerHTML =
     `<div class="avatar">${role === "user" ? "You".slice(0, 1) : '<img src="logo.png" alt="">'}</div>` +
-    `<div class="content" style="flex:1;min-width:0"><div class="name">${role === "user" ? "You" : "JaceGBT"}</div><div class="body"></div></div>`;
+    `<div class="content" style="flex:1;min-width:0"><div class="name">${label}</div><div class="body"></div></div>`;
   const body = el.querySelector(".body");
   if (role === "user") {
     if (images && images.length) {
@@ -236,7 +274,7 @@ function openChat(id) {
   const c = current();
   messagesEl.innerHTML = "";
   titleEl.textContent = c.title;
-  c.messages.forEach((m) => addMessage(m.role, m.text, m.images));
+  c.messages.forEach((m) => addMessage(m.role, m.text, m.images, m.model));
   renderHistory();
   if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 }
@@ -245,6 +283,9 @@ async function send(text) {
   text = (text || "").trim();
   if ((!text && pendingImages.length === 0) || busy) return;
   busy = true;
+
+  const chosenModel = modelSelect?.value || "JaceGBT.FEM 1.0";
+  const modelCfg = MODELS[chosenModel] || MODELS["JaceGBT.FEM 1.0"];
 
   const images = pendingImages.slice();
   pendingImages = [];
@@ -265,11 +306,10 @@ async function send(text) {
   input.value = "";
   autosize();
 
-  const body = addMessage("assistant", "");
+  const body = addMessage("assistant", "", [], chosenModel);
   let reply = "";
   try {
     if (window.JACEGBT_API === "DIRECT_GEMINI") {
-      const model = window.JACEGBT_MODEL || "gemini-3.5-flash-lite";
       const contents = chat.messages.slice(-40).map((m) => {
         const parts = [];
         if (Array.isArray(m.images)) {
@@ -283,20 +323,23 @@ async function send(text) {
           parts,
         };
       });
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": window.getJaceKey(),
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-          }),
-        }
-      );
+      const systemInstruction = { parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS }] };
+      const callGemini = (mName) =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${mName}:streamGenerateContent?alt=sse`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": window.getJaceKey(),
+            },
+            body: JSON.stringify({ systemInstruction, contents }),
+          }
+        );
+      let res = await callGemini(modelCfg.apiModel);
+      if (!res.ok && (res.status === 429 || res.status === 503) && modelCfg.apiModel !== "gemini-3.5-flash-lite") {
+        res = await callGemini("gemini-3.5-flash-lite");
+      }
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error?.message || `Error ${res.status}`);
@@ -329,7 +372,7 @@ async function send(text) {
       const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: chat.messages }),
+        body: JSON.stringify({ messages: chat.messages, model: chosenModel }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
       const reader = res.body.getReader();
@@ -343,7 +386,7 @@ async function send(text) {
       }
     }
     if (!reply) throw new Error("No response received. Try again.");
-    chat.messages.push({ role: "assistant", text: reply });
+    chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
     save();
   } catch (e) {
     body.innerHTML = `<p class="error">⚠️ ${escapeHTML(e.message)}</p>`;
