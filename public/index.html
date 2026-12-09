@@ -37,8 +37,12 @@
       </div>
       <label class="dev-toggle">
         <input type="checkbox" id="devUltraToggle" checked />
-        <span>Unlock Ultra Models</span>
+        <span>Unlimited Ultra</span>
       </label>
+      <div class="dev-actions">
+        <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 Token</button>
+        <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset Tokens</button>
+      </div>
     </div>
 
     <button type="button" id="ultraBtn" class="ultra-card">
@@ -46,7 +50,7 @@
         <span class="ultra-title">✦ Ultra Plan</span>
         <span class="wip-tag">WIP</span>
       </div>
-      <span class="ultra-sub">Unlock Ultra models · Coming soon</span>
+      <span id="ultraSub" class="ultra-sub">🪙 0 Tokens · 1 token = 1 Ultra text</span>
     </button>
   </aside>
 
@@ -56,6 +60,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <h1 id="chatTitle">JaceGPT</h1>
+      <button type="button" id="tokenBadge" class="token-pill" title="Ultra Tokens (1 token = 1 Ultra message)">🪙 0 Tokens</button>
       <div class="model-wrap">
         <select id="modelSelect" class="model-select" aria-label="Select AI model"></select>
       </div>
@@ -100,10 +105,16 @@
       <div class="modal-badge-row">
         <span class="wip-pill">🚧 WORK IN PROGRESS</span>
       </div>
-      <h2 id="ultraModalTitle"><span class="grad">JaceGPT Ultra</span></h2>
+      <h2 id="ultraModalTitle"><span class="grad">JaceGPT Ultra &amp; Tokens</span></h2>
       <p id="ultraModalMsg" class="modal-desc">
-        The Ultra Plan is currently a work in progress and not available to purchase yet.
+        Use Tokens (1 Token = 1 Ultra message) or wait for the Ultra Plan subscription (work in progress).
       </p>
+      <div id="modalTokenBalance" class="modal-tokens">🪙 Your balance: 0 Tokens (1 Token = 1 Ultra text)</div>
+      <form id="redeemForm" class="redeem-form">
+        <input id="redeemInput" type="text" placeholder="Enter token code…" autocomplete="off" />
+        <button type="submit">Redeem</button>
+      </form>
+      <div id="redeemFeedback" class="redeem-feedback" hidden></div>
       <ul class="ultra-perks">
         <li><strong>JaceGPT.FEM 2.0 Ultra</strong> — Deep reasoning &amp; complex problem solving</li>
         <li><strong>JaceGPT.FEM Artist Ultra</strong> — Vivid AI pictures &amp; creative storytelling</li>
@@ -111,9 +122,9 @@
         <li><strong>CarlGPT.Drip Ultra</strong> — Bars, drip, &amp; bold art generation (Dev)</li>
       </ul>
       <div id="ultraDevNotice" class="ultra-dev-notice" hidden>
-        🛠️ Dev Mode active — Ultra models are unlocked for testing!
+        🛠️ Dev Mode active — Unlimited Ultra models unlocked!
       </div>
-      <button type="button" class="ultra-cta" disabled>Coming Soon (Work in Progress)</button>
+      <button type="button" class="ultra-cta" disabled>Ultra Plan Coming Soon (Work in Progress)</button>
     </div>
   </div>
 

@@ -18,16 +18,28 @@ const modeBtns = document.querySelectorAll(".mode-btn");
 const devPillEl = $("#devPill");
 const devPanelEl = $("#devPanel");
 const devUltraToggle = $("#devUltraToggle");
+const devAddTokenBtn = $("#devAddTokenBtn");
+const devResetTokensBtn = $("#devResetTokensBtn");
 const exitDevBtn = $("#exitDevBtn");
 const ultraBtn = $("#ultraBtn");
+const ultraSubEl = $("#ultraSub");
+const tokenBadgeEl = $("#tokenBadge");
 const ultraModal = $("#ultraModal");
 const closeUltraModalBtn = $("#closeUltraModal");
 const ultraModalMsg = $("#ultraModalMsg");
+const modalTokenBalanceEl = $("#modalTokenBalance");
+const redeemForm = $("#redeemForm");
+const redeemInput = $("#redeemInput");
+const redeemFeedbackEl = $("#redeemFeedback");
 const ultraDevNotice = $("#ultraDevNotice");
 const welcomeHTML = $("#welcome").outerHTML;
 
 const DEV_CODE = "FEMBOYJACE1";
 const CARL_CODE = "CARLGPT1";
+const TOKEN_CODES = {
+  FEMBOY1: 1,
+  BLACK1: 1,
+};
 
 const BASE_INSTRUCTIONS =
   "Stay completely in your character's voice and slang while delivering accurate, genuinely helpful answers tailored to your specialty. Use Markdown (headings, lists, code blocks) when it helps. " +
@@ -162,13 +174,23 @@ const MODE_KEY = "jacegbt.mode";
 const DEV_KEY = "jacegbt.devMode";
 const CARL_KEY = "jacegbt.carlUnlocked";
 const DEV_ULTRA_KEY = "jacegbt.devUltra";
+const TOKENS_KEY = "jacegbt.tokens";
+const REDEEMED_KEY = "jacegbt.redeemedCodes";
 
 let devMode = localStorage.getItem(DEV_KEY) === "1";
 let carlUnlocked = localStorage.getItem(CARL_KEY) === "1";
 let devUltra = localStorage.getItem(DEV_ULTRA_KEY) !== "0";
+let tokens = Math.max(0, parseInt(localStorage.getItem(TOKENS_KEY) || "0", 10) || 0);
+let redeemedCodes = [];
+try {
+  const parsed = JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]");
+  if (Array.isArray(parsed)) redeemedCodes = parsed;
+} catch {}
 
 const hasCarlAccess = () => devMode || carlUnlocked;
-const hasUltraAccess = () => devMode && devUltra;
+const hasUnlimitedUltra = () => devMode && devUltra;
+const canUseUltra = () => hasUnlimitedUltra() || tokens > 0;
+const formatTokens = (n) => `${n} ${n === 1 ? "Token" : "Tokens"}`;
 
 let currentMode = localStorage.getItem(MODE_KEY) === "carl" && hasCarlAccess() ? "carl" : "jace";
 let activeModelName = localStorage.getItem(MODEL_KEY) || MODE_UI[currentMode].defaultModel;
@@ -184,19 +206,70 @@ const save = () => {
     localStorage.setItem(STORE_KEY, JSON.stringify(chats));
   } catch {}
 };
+const saveTokens = () => {
+  try {
+    localStorage.setItem(TOKENS_KEY, String(tokens));
+    localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemedCodes));
+  } catch {}
+  syncTokenUI();
+  populateModelSelect();
+};
 const current = () => chats.find((c) => c.id === currentId);
+
+function syncTokenUI() {
+  const unlimited = hasUnlimitedUltra();
+  if (tokenBadgeEl) {
+    tokenBadgeEl.textContent = unlimited ? `🪙 ∞ (${tokens})` : `🪙 ${formatTokens(tokens)}`;
+  }
+  if (ultraSubEl) {
+    ultraSubEl.textContent = unlimited
+      ? "🛠️ Unlimited Ultra active (Dev)"
+      : `🪙 ${formatTokens(tokens)} · 1 token = 1 Ultra text`;
+  }
+  if (modalTokenBalanceEl) {
+    modalTokenBalanceEl.textContent = unlimited
+      ? `🪙 Balance: ${formatTokens(tokens)} (+ Unlimited Ultra in Dev Mode)`
+      : `🪙 Your balance: ${formatTokens(tokens)} (1 Token = 1 Ultra text)`;
+  }
+  if (ultraDevNotice) {
+    ultraDevNotice.hidden = !unlimited;
+  }
+}
+
+function redeemTokenCode(rawCode) {
+  const code = (rawCode || "").trim().toUpperCase();
+  if (!Object.prototype.hasOwnProperty.call(TOKEN_CODES, code)) return null;
+  if (redeemedCodes.includes(code)) {
+    return {
+      ok: false,
+      message: `⚠️ Code ${code} has already been redeemed. Balance: ${formatTokens(tokens)}.`,
+    };
+  }
+  const amount = TOKEN_CODES[code];
+  tokens += amount;
+  redeemedCodes.push(code);
+  saveTokens();
+  return {
+    ok: true,
+    amount,
+    message: `🪙 Code ${code} redeemed! +${formatTokens(amount)} added (Balance: ${formatTokens(tokens)}). Ultra models cost 1 token per message.`,
+  };
+}
 
 // ---------- Ultra Modal ----------
 function openUltraModal(modelName) {
   if (!ultraModal) return;
   if (ultraModalMsg) {
     ultraModalMsg.textContent = modelName
-      ? `${modelName} requires the Ultra Plan. Ultra is currently a work in progress and not available yet.`
-      : "The Ultra Plan is currently a work in progress and not available to purchase yet.";
+      ? `${modelName} requires 1 Token per message (or the Ultra Plan, work in progress). Redeem a token code below or in chat!`
+      : "Use Tokens (1 Token = 1 Ultra message) or wait for the Ultra Plan subscription (work in progress).";
   }
-  if (ultraDevNotice) {
-    ultraDevNotice.hidden = !hasUltraAccess();
+  if (redeemFeedbackEl) {
+    redeemFeedbackEl.hidden = true;
+    redeemFeedbackEl.textContent = "";
+    redeemFeedbackEl.classList.remove("err");
   }
+  syncTokenUI();
   ultraModal.hidden = false;
 }
 function closeUltraModal() {
@@ -217,19 +290,31 @@ function updateSpecialtyBadge() {
     return;
   }
   el.hidden = false;
-  el.textContent = `${cfg.ultra ? "✦ Ultra · " : ""}Best at: ${cfg.specialty}`;
+  if (cfg.ultra) {
+    el.textContent = hasUnlimitedUltra()
+      ? `✦ Ultra (Dev) · Best at: ${cfg.specialty}`
+      : `🪙 Ultra (1 Token / text · ${formatTokens(tokens)} left) · Best at: ${cfg.specialty}`;
+  } else {
+    el.textContent = `Best at: ${cfg.specialty}`;
+  }
 }
 
 function populateModelSelect() {
   if (!modelSelect) return;
   const entries = getModeModels(currentMode);
-  const ultraOk = hasUltraAccess();
+  const unlimited = hasUnlimitedUltra();
+  const ultraOk = canUseUltra();
   modelSelect.innerHTML = "";
 
   for (const [name, cfg] of entries) {
     const opt = document.createElement("option");
     opt.value = name;
-    const tag = cfg.ultra ? (ultraOk ? "✦ Ultra" : "🔒 Ultra") : "";
+    let tag = "";
+    if (cfg.ultra) {
+      if (unlimited) tag = "✦ Ultra";
+      else if (tokens > 0) tag = "🪙 1 Token";
+      else tag = "🔒 Ultra · 1 Token";
+    }
     opt.textContent = tag ? `${name} — ${cfg.specialty} (${tag})` : `${name} — ${cfg.specialty}`;
     modelSelect.appendChild(opt);
   }
@@ -257,6 +342,7 @@ function syncAccessUI() {
   if (!hasCarlAccess() && currentMode === "carl") {
     currentMode = "jace";
   }
+  syncTokenUI();
 }
 
 function updateWelcomeForMode() {
@@ -544,7 +630,7 @@ function handleSecretCode(rawText) {
     populateModelSelect();
     input.value = "";
     autosize();
-    addSystemNotice("🛠️ Dev Mode unlocked! You now have access to CarlGPT (Dev Only) and all Ultra models.");
+    addSystemNotice("🛠️ Dev Mode unlocked! You now have access to CarlGPT (Dev Only) and unlimited Ultra models.");
     return true;
   }
   if (code === CARL_CODE) {
@@ -559,6 +645,13 @@ function handleSecretCode(rawText) {
     addSystemNotice("🔥 CarlGPT unlocked! Welcome to CarlGPT mode, homie.");
     return true;
   }
+  const tokenRes = redeemTokenCode(code);
+  if (tokenRes) {
+    input.value = "";
+    autosize();
+    addSystemNotice(tokenRes.message);
+    return true;
+  }
   return false;
 }
 
@@ -566,18 +659,24 @@ async function send(text) {
   text = (text || "").trim();
   if ((!text && pendingImages.length === 0) || busy) return;
 
-  // Check secret unlock codes before calling AI
+  // Check secret unlock & token codes before calling AI
   if (pendingImages.length === 0 && handleSecretCode(text)) return;
 
   const chosenModel = activeModelName || MODE_UI[currentMode].defaultModel;
   const modelCfg = MODELS[chosenModel] || MODELS["JaceGPT.FEM 1.0"];
-  if (modelCfg.ultra && !hasUltraAccess()) {
+  if (modelCfg.ultra && !canUseUltra()) {
     openUltraModal(chosenModel);
     return;
   }
   if (modelCfg.mode === "carl" && !hasCarlAccess()) {
     addSystemNotice("🔒 CarlGPT is Dev Only. Enter the unlock code in chat to access CarlGPT.");
     return;
+  }
+
+  const spentToken = Boolean(modelCfg.ultra && !hasUnlimitedUltra());
+  if (spentToken) {
+    tokens = Math.max(0, tokens - 1);
+    saveTokens();
   }
 
   busy = true;
@@ -683,11 +782,17 @@ async function send(text) {
     chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
     save();
   } catch (e) {
+    if (spentToken) {
+      tokens += 1;
+      saveTokens();
+    }
     body.innerHTML = `<p class="error">⚠️ ${escapeHTML(e.message)}</p>`;
     chat.messages.pop(); // let the user retry
     save();
   } finally {
     busy = false;
+    syncTokenUI();
+    populateModelSelect();
     updateSend();
     input.focus();
   }
@@ -705,7 +810,7 @@ if (modelSelect) {
   modelSelect.addEventListener("change", () => {
     const picked = modelSelect.value;
     const cfg = MODELS[picked];
-    if (cfg && cfg.ultra && !hasUltraAccess()) {
+    if (cfg && cfg.ultra && !canUseUltra()) {
       modelSelect.value = activeModelName;
       openUltraModal(picked);
       return;
@@ -728,7 +833,25 @@ if (devUltraToggle) {
     try {
       localStorage.setItem(DEV_ULTRA_KEY, devUltra ? "1" : "0");
     } catch {}
+    syncTokenUI();
     populateModelSelect();
+  });
+}
+
+if (devAddTokenBtn) {
+  devAddTokenBtn.addEventListener("click", () => {
+    tokens += 1;
+    saveTokens();
+    addSystemNotice(`🛠️ Dev: +1 Token added (Balance: ${formatTokens(tokens)}).`);
+  });
+}
+
+if (devResetTokensBtn) {
+  devResetTokensBtn.addEventListener("click", () => {
+    tokens = 0;
+    redeemedCodes = [];
+    saveTokens();
+    addSystemNotice("🛠️ Dev: Tokens and redeemed codes reset.");
   });
 }
 
@@ -745,10 +868,37 @@ if (exitDevBtn) {
 }
 
 if (ultraBtn) ultraBtn.addEventListener("click", () => openUltraModal());
+if (tokenBadgeEl) tokenBadgeEl.addEventListener("click", () => openUltraModal());
 if (closeUltraModalBtn) closeUltraModalBtn.addEventListener("click", closeUltraModal);
 if (ultraModal) {
   ultraModal.addEventListener("click", (e) => {
     if (e.target === ultraModal) closeUltraModal();
+  });
+}
+if (redeemForm) {
+  redeemForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = (redeemInput?.value || "").trim();
+    if (!raw) return;
+    const upper = raw.toUpperCase();
+    if (upper === DEV_CODE || upper === CARL_CODE) {
+      handleSecretCode(upper);
+      if (redeemInput) redeemInput.value = "";
+      closeUltraModal();
+      return;
+    }
+    const res = redeemTokenCode(raw);
+    if (redeemFeedbackEl) {
+      redeemFeedbackEl.hidden = false;
+      if (res) {
+        redeemFeedbackEl.textContent = res.message;
+        redeemFeedbackEl.classList.toggle("err", !res.ok);
+        if (res.ok && redeemInput) redeemInput.value = "";
+      } else {
+        redeemFeedbackEl.textContent = "⚠️ Invalid code. Double-check and try again.";
+        redeemFeedbackEl.classList.add("err");
+      }
+    }
   });
 }
 document.addEventListener("keydown", (e) => {
