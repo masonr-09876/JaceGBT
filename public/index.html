@@ -4,91 +4,98 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JaceGPT</title>
-  <meta name="description" content="JaceGPT — your AI assistant." />
+  <meta name="description" content="JaceGPT — chat, code, study, and images." />
   <link id="faviconLink" rel="icon" href="favicon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <aside id="sidebar">
     <div class="brand">
-      <img id="brandLogo" src="logo.png" alt="" width="32" height="32" class="logo-sm" />
+      <img id="brandLogo" src="logo.png" alt="" width="28" height="28" class="logo-sm" />
       <span id="brandName">JaceGPT</span>
       <span id="devPill" class="dev-pill" hidden>DEV</span>
     </div>
 
-    <div id="modeSwitch" class="mode-switch" role="group" aria-label="AI Mode" hidden>
-      <button type="button" class="mode-btn active" data-mode="jace">💖 JaceGPT</button>
-      <button type="button" class="mode-btn" data-mode="carl">🔥 CarlGPT</button>
+    <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode" hidden>
+      <button type="button" class="mode-btn active" data-mode="jace">JaceGPT</button>
+      <button type="button" class="mode-btn" data-mode="carl">CarlGPT</button>
     </div>
 
     <button id="newChat" class="new-chat" title="New chat (Ctrl+K)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       New chat
     </button>
 
     <div class="chat-search-wrap">
-      <input id="chatSearch" class="chat-search" type="search" placeholder="Search chats…" aria-label="Search chats" />
+      <input id="chatSearch" class="chat-search" type="search" placeholder="Search chats..." aria-label="Search chats" />
     </div>
 
     <nav id="history"></nav>
 
-    <div id="devPanel" class="dev-panel" hidden>
-      <div class="dev-panel-head">
-        <span>🛠️ Dev Mode</span>
-        <button type="button" id="exitDevBtn" class="dev-exit" title="Exit Dev Mode">Exit</button>
+    <div class="sidebar-bottom">
+      <div id="devPanel" class="dev-panel" hidden>
+        <div class="dev-panel-head">
+          <span>Dev Mode</span>
+          <button type="button" id="exitDevBtn" class="dev-exit" title="Exit Dev Mode">Exit</button>
+        </div>
+        <label class="dev-toggle">
+          <input type="checkbox" id="devUltraToggle" checked />
+          <span>Unlimited Ultra</span>
+        </label>
+        <div class="dev-actions">
+          <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 token</button>
+          <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset</button>
+        </div>
       </div>
-      <label class="dev-toggle">
-        <input type="checkbox" id="devUltraToggle" checked />
-        <span>Unlimited Ultra</span>
-      </label>
-      <div class="dev-actions">
-        <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 Token</button>
-        <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset Tokens</button>
-      </div>
+
+      <button type="button" id="settingsBtn" class="sidebar-btn" title="Settings (Ctrl+,)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+
+      <button type="button" id="ultraBtn" class="ultra-card">
+        <div class="ultra-card-top">
+          <span class="ultra-title">Ultra Plan</span>
+          <span class="wip-tag">WIP</span>
+        </div>
+        <span id="ultraSub" class="ultra-sub">0 tokens · 1 token per Ultra message</span>
+      </button>
     </div>
-
-    <button type="button" id="settingsBtn" class="sidebar-btn" title="Settings (Ctrl+,)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span>Settings</span>
-    </button>
-
-    <button type="button" id="ultraBtn" class="ultra-card">
-      <div class="ultra-card-top">
-        <span class="ultra-title">✦ Ultra Plan</span>
-        <span class="wip-tag">WIP</span>
-      </div>
-      <span id="ultraSub" class="ultra-sub">🪙 0 Tokens · 1 token = 1 Ultra text</span>
-    </button>
   </aside>
 
   <main>
     <header class="topbar">
       <button id="menuBtn" class="icon-btn" aria-label="Toggle sidebar">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <h1 id="chatTitle">JaceGPT</h1>
-      <button type="button" id="tokenBadge" class="token-pill" title="Ultra Tokens (1 token = 1 Ultra message)">🪙 0 Tokens</button>
+      <button type="button" id="tokenBadge" class="token-pill" title="Ultra Tokens (1 token = 1 Ultra message)">0 tokens</button>
       <div class="model-wrap">
-        <select id="modelSelect" class="model-select" aria-label="Select AI model"></select>
+        <select id="modelSelect" class="model-select" aria-label="Select model"></select>
       </div>
       <button type="button" id="topSettingsBtn" class="icon-btn" title="Settings (Ctrl+,)" aria-label="Settings">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </header>
 
     <section id="messages">
       <div id="welcome" class="welcome">
-        <img src="logo.png" alt="JaceGPT logo" width="150" height="150" class="logo-hero" id="welcomeLogo" />
-        <h2 id="welcomeTitle">Hiii~ I'm <span class="grad">JaceGPT</span> :3</h2>
-        <p id="welcomeSub">Ask me anything, cutie~ code, ideas, homework, or cute pics!</p>
+        <div class="welcome-head">
+          <img src="logo.png" alt="JaceGPT logo" width="56" height="56" class="logo-hero" id="welcomeLogo" />
+          <div>
+            <h2 id="welcomeTitle">JaceGPT</h2>
+            <p id="welcomeSub">Code, study, writing, and pictures.</p>
+          </div>
+        </div>
         <div id="modelSpecialty" class="model-specialty"></div>
         <div class="suggestions" id="suggestions">
-          <button>Explain quantum computing like I'm 10</button>
+          <button>Explain quantum computing simply</button>
           <button>Write a Python script to rename files</button>
-          <button>Give me 5 cute outfit or startup ideas</button>
-          <button>Generate a picture of a neon cyberpunk dragon</button>
+          <button>Help me solve 3x + 7 = 22 step by step</button>
+          <button>Draw a neon cyberpunk dragon</button>
         </div>
       </div>
     </section>
@@ -98,16 +105,16 @@
         <div id="imgPreview" class="img-preview" hidden></div>
         <div class="input-row">
           <input type="file" id="imgInput" accept="image/*" multiple hidden />
-          <button id="imgBtn" type="button" class="attach-btn" title="Add picture" aria-label="Add picture">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <button id="imgBtn" type="button" class="attach-btn" title="Attach image" aria-label="Attach image">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           </button>
-          <textarea id="input" rows="1" placeholder="Message JaceGPT or add a pic…" autofocus></textarea>
+          <textarea id="input" rows="1" placeholder="Write a message..." autofocus></textarea>
           <button id="sendBtn" type="submit" aria-label="Send">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
       </div>
-      <p class="disclaimer" id="disclaimerText">JaceGPT can make mistakes. Double-check important info.</p>
+      <p class="disclaimer" id="disclaimerText">JaceGPT can make mistakes. Double-check important details.</p>
     </form>
   </main>
 
@@ -115,36 +122,36 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ultraModalTitle">
       <button type="button" id="closeUltraModal" class="modal-close" aria-label="Close">✕</button>
       <div class="modal-badge-row">
-        <span class="wip-pill">🚧 WORK IN PROGRESS</span>
+        <span class="wip-pill">Work in progress</span>
       </div>
-      <h2 id="ultraModalTitle"><span class="grad">JaceGPT Ultra &amp; Tokens</span></h2>
+      <h2 id="ultraModalTitle">Ultra &amp; Tokens</h2>
       <p id="ultraModalMsg" class="modal-desc">
-        Use Tokens (1 Token = 1 Ultra message) or wait for the Ultra Plan subscription (work in progress).
+        Spend 1 token per Ultra message, or check back when the Ultra subscription opens.
       </p>
-      <div id="modalTokenBalance" class="modal-tokens">🪙 Your balance: 0 Tokens (1 Token = 1 Ultra text)</div>
+      <div id="modalTokenBalance" class="modal-tokens">Balance: 0 tokens (1 token = 1 Ultra message)</div>
       <form id="redeemForm" class="redeem-form">
-        <input id="redeemInput" type="text" placeholder="Enter token code…" autocomplete="off" />
+        <input id="redeemInput" type="text" placeholder="Redeem a code..." autocomplete="off" />
         <button type="submit">Redeem</button>
       </form>
       <div id="redeemFeedback" class="redeem-feedback" hidden></div>
       <ul class="ultra-perks">
-        <li><strong>JaceGPT.FEM 2.0 Ultra</strong> — Deep reasoning &amp; complex problem solving</li>
-        <li><strong>JaceGPT.FEM Artist Ultra</strong> — Vivid AI pictures &amp; creative storytelling</li>
-        <li><strong>CarlGPT.Boss 2.0 Ultra</strong> — Mastermind strategy &amp; deep code (Dev)</li>
-        <li><strong>CarlGPT.Drip Ultra</strong> — Bars, drip, &amp; bold art generation (Dev)</li>
+        <li><strong>JaceGPT.FEM 2.0 Ultra</strong> — Deep reasoning &amp; complex problems</li>
+        <li><strong>JaceGPT.FEM Artist Ultra</strong> — Pictures &amp; creative writing</li>
+        <li><strong>CarlGPT.Boss 2.0 Ultra</strong> — Heavy strategy &amp; deep code (Dev)</li>
+        <li><strong>CarlGPT.Drip Ultra</strong> — Bars, style, &amp; art prompts (Dev)</li>
       </ul>
       <div id="ultraDevNotice" class="ultra-dev-notice" hidden>
-        🛠️ Dev Mode active — Unlimited Ultra models unlocked!
+        Dev Mode active — unlimited Ultra models are enabled.
       </div>
-      <button type="button" class="ultra-cta" disabled>Ultra Plan Coming Soon (Work in Progress)</button>
+      <button type="button" class="ultra-cta" disabled>Subscription coming soon</button>
     </div>
   </div>
 
   <div id="settingsModal" class="modal-backdrop" hidden>
     <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <button type="button" id="closeSettingsModal" class="modal-close" aria-label="Close">✕</button>
-      <h2 id="settingsModalTitle"><span class="grad">Settings</span></h2>
-      <p class="modal-desc">Customize how JaceGPT looks, sounds, and replies.</p>
+      <h2 id="settingsModalTitle">Settings</h2>
+      <p class="modal-desc">Adjust appearance, writing preferences, voice, and saved data.</p>
 
       <div class="settings-scroll">
         <section class="settings-group">
@@ -152,18 +159,18 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Theme</div>
-              <div class="setting-hint">Switch between Dark, Midnight AMOLED, or Light</div>
+              <div class="setting-hint">Dark, Midnight black, or Light paper</div>
             </div>
             <select id="setTheme" class="setting-select">
               <option value="dark">Dark</option>
-              <option value="midnight">Midnight (AMOLED)</option>
+              <option value="midnight">Midnight</option>
               <option value="light">Light</option>
             </select>
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Text Size</div>
-              <div class="setting-hint">Adjust chat message font size</div>
+              <div class="setting-label">Text size</div>
+              <div class="setting-hint">Font size inside conversations</div>
             </div>
             <select id="setFontSize" class="setting-select">
               <option value="sm">Small</option>
@@ -173,31 +180,31 @@
           </div>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Compact Messages</div>
-              <div class="setting-hint">Tighter spacing between chat messages</div>
+              <div class="setting-label">Compact layout</div>
+              <div class="setting-hint">Tighter vertical spacing between messages</div>
             </div>
             <input type="checkbox" id="setCompact" />
           </label>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Reduce Animations</div>
-              <div class="setting-hint">Turn off floating logo and fade effects</div>
+              <div class="setting-label">Reduce motion</div>
+              <div class="setting-hint">Disable transitions and animations</div>
             </div>
             <input type="checkbox" id="setReduceMotion" />
           </label>
         </section>
 
         <section class="settings-group">
-          <h3>Chat &amp; AI</h3>
+          <h3>Writing &amp; behavior</h3>
           <div class="setting-col">
-            <label for="setCustomPrompt" class="setting-label">Custom Instructions</label>
-            <div class="setting-hint">Tell the AI your name, vibe, or anything it should remember</div>
-            <textarea id="setCustomPrompt" class="setting-textarea" rows="3" maxlength="800" placeholder="e.g. Call me Mason, keep explanations simple with examples…"></textarea>
+            <label for="setCustomPrompt" class="setting-label">Custom instructions</label>
+            <div class="setting-hint">Anything you want remembered across replies</div>
+            <textarea id="setCustomPrompt" class="setting-textarea" rows="3" maxlength="800" placeholder="e.g. Call me Mason, keep explanations straightforward..."></textarea>
           </div>
           <div class="setting-row">
             <div>
-              <div class="setting-label">Reply Length</div>
-              <div class="setting-hint">Prefer short, balanced, or detailed answers</div>
+              <div class="setting-label">Reply length</div>
+              <div class="setting-hint">Short, balanced, or detailed answers</div>
             </div>
             <select id="setReplyLength" class="setting-select">
               <option value="short">Short</option>
@@ -207,53 +214,53 @@
           </div>
           <div class="setting-col">
             <div class="setting-slider-head">
-              <label for="setTemp" class="setting-label">Creativity (Temperature)</label>
+              <label for="setTemp" class="setting-label">Temperature</label>
               <span id="setTempVal" class="temp-pill">1.0</span>
             </div>
             <input type="range" id="setTemp" min="0.2" max="1.6" step="0.1" value="1.0" />
-            <div class="slider-labels"><span>Focused</span><span>Balanced</span><span>Wild</span></div>
+            <div class="slider-labels"><span>Focused</span><span>Balanced</span><span>Expressive</span></div>
           </div>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Enter to Send</div>
-              <div class="setting-hint">Off = Enter adds a newline, Ctrl+Enter sends</div>
+              <div class="setting-label">Enter to send</div>
+              <div class="setting-hint">When off, Enter adds a new line and Ctrl+Enter sends</div>
             </div>
             <input type="checkbox" id="setEnterSend" checked />
           </label>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Show Starter Prompts</div>
-              <div class="setting-hint">Display suggestion buttons on the welcome screen</div>
+              <div class="setting-label">Show starter prompts</div>
+              <div class="setting-hint">Show quick prompts on an empty chat</div>
             </div>
             <input type="checkbox" id="setSuggestions" checked />
           </label>
         </section>
 
         <section class="settings-group">
-          <h3>Voice &amp; Sound</h3>
+          <h3>Voice &amp; sound</h3>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Sound Effects</div>
-              <div class="setting-hint">Soft chime when sending and receiving replies</div>
+              <div class="setting-label">Sound effects</div>
+              <div class="setting-hint">Quiet chime on send and reply</div>
             </div>
             <input type="checkbox" id="setSound" />
           </label>
           <label class="setting-row check-row">
             <div>
-              <div class="setting-label">Auto-Read Replies</div>
-              <div class="setting-hint">Speak AI answers aloud automatically using browser voice</div>
+              <div class="setting-label">Read replies aloud</div>
+              <div class="setting-hint">Automatically speak answers using browser speech</div>
             </div>
             <input type="checkbox" id="setAutoRead" />
           </label>
         </section>
 
         <section class="settings-group">
-          <h3>Data &amp; Shortcuts</h3>
-          <div class="setting-hint shortcuts-hint">Shortcuts: <kbd>Ctrl+K</kbd> New chat · <kbd>Ctrl+,</kbd> Settings · <kbd>Esc</kbd> Close modals</div>
+          <h3>Data &amp; shortcuts</h3>
+          <div class="setting-hint shortcuts-hint"><kbd>Ctrl+K</kbd> New chat · <kbd>Ctrl+,</kbd> Settings · <kbd>Esc</kbd> Close</div>
           <div class="data-actions">
-            <button type="button" id="exportChatsBtn" class="data-btn">Export Chats (JSON)</button>
-            <button type="button" id="resetSettingsBtn" class="data-btn">Reset Settings</button>
-            <button type="button" id="clearChatsBtn" class="data-btn danger-btn">Clear All Chats</button>
+            <button type="button" id="exportChatsBtn" class="data-btn">Export JSON</button>
+            <button type="button" id="resetSettingsBtn" class="data-btn">Reset settings</button>
+            <button type="button" id="clearChatsBtn" class="data-btn danger-btn">Clear chats</button>
           </div>
         </section>
       </div>

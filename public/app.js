@@ -167,15 +167,15 @@ const MODE_UI = {
     brand: "JaceGPT",
     logo: "logo.png",
     favicon: "favicon.png",
-    placeholder: "Message JaceGPT or add a pic…",
-    disclaimer: "JaceGPT can make mistakes. Double-check important info.",
-    welcomeHTML: 'Hiii~ I\'m <span class="grad">JaceGPT</span> :3',
-    welcomeSub: "Ask me anything, cutie~ code, homework, ideas, or cute pics!",
+    placeholder: "Write a message...",
+    disclaimer: "JaceGPT can make mistakes. Double-check important details.",
+    welcomeHTML: "JaceGPT",
+    welcomeSub: "Code, study, writing, and pictures.",
     suggestions: [
-      "Explain quantum computing like I'm 10",
+      "Explain quantum computing simply",
       "Write a Python script to rename files",
       "Help me solve 3x + 7 = 22 step by step",
-      "Generate a picture of a neon cyberpunk dragon",
+      "Draw a neon cyberpunk dragon",
     ],
     defaultModel: "JaceGPT.FEM 1.0",
   },
@@ -183,15 +183,15 @@ const MODE_UI = {
     brand: "CarlGPT",
     logo: "carl-logo.png",
     favicon: "carl-favicon.png",
-    placeholder: "Hit up CarlGPT or drop a pic…",
-    disclaimer: "CarlGPT keepin' it real — double-check the facts, homie.",
-    welcomeHTML: 'Yo, I\'m <span class="grad">CarlGPT</span> 🔥',
-    welcomeSub: "Say less, fam — drop code, hustle ideas, or pics and we handle it.",
+    placeholder: "Message CarlGPT...",
+    disclaimer: "CarlGPT can make mistakes. Double-check the facts.",
+    welcomeHTML: "CarlGPT",
+    welcomeSub: "Real talk, code, hustle ideas, and pictures.",
     suggestions: [
-      "Break down how crypto works, real talk",
-      "Write a Python script to rename files fast",
-      "Give me 5 hustle ideas to make bread",
-      "Generate a picture of a lowrider in neon rain",
+      "Break down how crypto works",
+      "Write a Python script to rename files",
+      "Give me 5 practical side hustle ideas",
+      "Draw a lowrider in neon rain",
     ],
     defaultModel: "CarlGPT.OG 1.0",
   },
@@ -335,7 +335,7 @@ function stripMarkdownForSpeech(md) {
 function stopSpeaking() {
   if (window.speechSynthesis) window.speechSynthesis.cancel();
   if (speakingBtn) {
-    speakingBtn.textContent = "🔊 Speak";
+    speakingBtn.textContent = "Read";
     speakingBtn.classList.remove("speaking");
     speakingBtn = null;
   }
@@ -353,7 +353,7 @@ function speakText(text, btn) {
   const utter = new SpeechSynthesisUtterance(clean);
   if (btn) {
     speakingBtn = btn;
-    btn.textContent = "⏹ Stop";
+    btn.textContent = "Stop";
     btn.classList.add("speaking");
   }
   utter.onend = utter.onerror = () => {
@@ -394,17 +394,17 @@ const current = () => chats.find((c) => c.id === currentId);
 function syncTokenUI() {
   const unlimited = hasUnlimitedUltra();
   if (tokenBadgeEl) {
-    tokenBadgeEl.textContent = unlimited ? `🪙 ∞ (${tokens})` : `🪙 ${formatTokens(tokens)}`;
+    tokenBadgeEl.textContent = unlimited ? `∞ (${tokens})` : formatTokens(tokens).toLowerCase();
   }
   if (ultraSubEl) {
     ultraSubEl.textContent = unlimited
-      ? "🛠️ Unlimited Ultra active (Dev)"
-      : `🪙 ${formatTokens(tokens)} · 1 token = 1 Ultra text`;
+      ? "Unlimited Ultra active (Dev)"
+      : `${formatTokens(tokens).toLowerCase()} · 1 token per Ultra message`;
   }
   if (modalTokenBalanceEl) {
     modalTokenBalanceEl.textContent = unlimited
-      ? `🪙 Balance: ${formatTokens(tokens)} (+ Unlimited Ultra in Dev Mode)`
-      : `🪙 Your balance: ${formatTokens(tokens)} (1 Token = 1 Ultra text)`;
+      ? `Balance: ${formatTokens(tokens).toLowerCase()} (+ unlimited Ultra in Dev Mode)`
+      : `Balance: ${formatTokens(tokens).toLowerCase()} (1 token = 1 Ultra message)`;
   }
   if (ultraDevNotice) {
     ultraDevNotice.hidden = !unlimited;
@@ -417,7 +417,7 @@ function redeemTokenCode(rawCode) {
   if (redeemedCodes.includes(code)) {
     return {
       ok: false,
-      message: `⚠️ Code ${code} has already been redeemed. Balance: ${formatTokens(tokens)}.`,
+      message: `Code ${code} has already been redeemed. Balance: ${formatTokens(tokens).toLowerCase()}.`,
     };
   }
   const amount = TOKEN_CODES[code];
@@ -427,7 +427,7 @@ function redeemTokenCode(rawCode) {
   return {
     ok: true,
     amount,
-    message: `🪙 Code ${code} redeemed! +${formatTokens(amount)} added (Balance: ${formatTokens(tokens)}). Ultra models cost 1 token per message.`,
+    message: `Code ${code} redeemed: +${formatTokens(amount).toLowerCase()} added (balance: ${formatTokens(tokens).toLowerCase()}).`,
   };
 }
 
@@ -436,8 +436,8 @@ function openUltraModal(modelName) {
   if (!ultraModal) return;
   if (ultraModalMsg) {
     ultraModalMsg.textContent = modelName
-      ? `${modelName} requires 1 Token per message (or the Ultra Plan, work in progress). Redeem a token code below or in chat!`
-      : "Use Tokens (1 Token = 1 Ultra message) or wait for the Ultra Plan subscription (work in progress).";
+      ? `${modelName} costs 1 token per message (or requires the Ultra plan, work in progress). Redeem a code below or in chat.`
+      : "Spend 1 token per Ultra message, or check back when the Ultra subscription opens.";
   }
   if (redeemFeedbackEl) {
     redeemFeedbackEl.hidden = true;
@@ -467,10 +467,10 @@ function updateSpecialtyBadge() {
   el.hidden = false;
   if (cfg.ultra) {
     el.textContent = hasUnlimitedUltra()
-      ? `✦ Ultra (Dev) · Best at: ${cfg.specialty}`
-      : `🪙 Ultra (1 Token / text · ${formatTokens(tokens)} left) · Best at: ${cfg.specialty}`;
+      ? `${activeModelName} · ${cfg.specialty} · Dev unlimited`
+      : `${activeModelName} · ${cfg.specialty} · 1 token/msg (${formatTokens(tokens).toLowerCase()} left)`;
   } else {
-    el.textContent = `Best at: ${cfg.specialty}`;
+    el.textContent = `${activeModelName} · ${cfg.specialty}`;
   }
 }
 
@@ -485,7 +485,7 @@ function populateModelSelect() {
     const opt = document.createElement("option");
     opt.value = name;
     if (cfg.ultra) {
-      const badge = unlimited ? "✦" : tokens > 0 ? "🪙 1" : "🔒";
+      const badge = unlimited ? "Ultra" : tokens > 0 ? "1 token" : "Locked";
       opt.textContent = `${name} (${badge})`;
     } else {
       opt.textContent = `${name} · ${cfg.specialty}`;
@@ -739,8 +739,8 @@ function attachMessageActions(msgEl, rawText, isLatest = false) {
   bar.className = "msg-actions";
   bar.innerHTML =
     `<button type="button" class="msg-action act-copy">Copy</button>` +
-    `<button type="button" class="msg-action act-speak">🔊 Speak</button>` +
-    (isLatest ? `<button type="button" class="msg-action act-regen">↻ Regenerate</button>` : "");
+    `<button type="button" class="msg-action act-speak">Read</button>` +
+    (isLatest ? `<button type="button" class="msg-action act-regen">Retry</button>` : "");
   bar.querySelector(".act-copy").onclick = (e) => {
     navigator.clipboard.writeText(rawText).catch(() => {});
     e.target.textContent = "Copied!";
