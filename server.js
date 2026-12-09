@@ -125,9 +125,9 @@ function readBody(req, limit = 10_000_000) {
 }
 
 async function handleChat(req, res) {
-  let messages, model;
+  let messages, model, settings;
   try {
-    ({ messages, model } = JSON.parse(await readBody(req)));
+    ({ messages, model, settings } = JSON.parse(await readBody(req)));
     if (!Array.isArray(messages) || messages.length === 0) throw new Error();
   } catch {
     res.writeHead(400, { "Content-Type": "application/json" });
@@ -136,7 +136,15 @@ async function handleChat(req, res) {
   }
 
   const modelCfg = MODELS[model] || MODELS["JaceGPT.FEM 1.0"];
-  const systemPrompt = modelCfg.prompt + " " + BASE_INSTRUCTIONS;
+  const extraParts = [];
+  if (settings?.replyLength === "short") extraParts.push("Keep your response very short, tight, and concise.");
+  else if (settings?.replyLength === "detailed") extraParts.push("Give a thorough, well-explained, detailed response.");
+  if (typeof settings?.customInstructions === "string" && settings.customInstructions.trim()) {
+    extraParts.push("User custom instructions: " + settings.customInstructions.trim().slice(0, 800));
+  }
+  const systemPrompt = modelCfg.prompt + " " + BASE_INSTRUCTIONS + (extraParts.length ? " " + extraParts.join(" ") : "");
+  const temp = Number(settings?.temperature);
+  const generationConfig = Number.isFinite(temp) ? { temperature: Math.min(2, Math.max(0, temp)) } : undefined;
 
   const contents = messages.slice(-40).map((m) => {
     const parts = [];
@@ -163,6 +171,7 @@ async function handleChat(req, res) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
+          ...(generationConfig ? { generationConfig } : {}),
         }),
       }
     ).catch((e) => ({ ok: false, status: 502, text: async () => e.message }));

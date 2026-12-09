@@ -23,10 +23,14 @@
       <button type="button" class="mode-btn" data-mode="carl">🔥 CarlGPT</button>
     </div>
 
-    <button id="newChat" class="new-chat">
+    <button id="newChat" class="new-chat" title="New chat (Ctrl+K)">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       New chat
     </button>
+
+    <div class="chat-search-wrap">
+      <input id="chatSearch" class="chat-search" type="search" placeholder="Search chats…" aria-label="Search chats" />
+    </div>
 
     <nav id="history"></nav>
 
@@ -44,6 +48,11 @@
         <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset Tokens</button>
       </div>
     </div>
+
+    <button type="button" id="settingsBtn" class="sidebar-btn" title="Settings (Ctrl+,)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
 
     <button type="button" id="ultraBtn" class="ultra-card">
       <div class="ultra-card-top">
@@ -64,6 +73,9 @@
       <div class="model-wrap">
         <select id="modelSelect" class="model-select" aria-label="Select AI model"></select>
       </div>
+      <button type="button" id="topSettingsBtn" class="icon-btn" title="Settings (Ctrl+,)" aria-label="Settings">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </header>
 
     <section id="messages">
@@ -125,6 +137,126 @@
         🛠️ Dev Mode active — Unlimited Ultra models unlocked!
       </div>
       <button type="button" class="ultra-cta" disabled>Ultra Plan Coming Soon (Work in Progress)</button>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal-backdrop" hidden>
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <button type="button" id="closeSettingsModal" class="modal-close" aria-label="Close">✕</button>
+      <h2 id="settingsModalTitle"><span class="grad">Settings</span></h2>
+      <p class="modal-desc">Customize how JaceGPT looks, sounds, and replies.</p>
+
+      <div class="settings-scroll">
+        <section class="settings-group">
+          <h3>Appearance</h3>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Theme</div>
+              <div class="setting-hint">Switch between Dark, Midnight AMOLED, or Light</div>
+            </div>
+            <select id="setTheme" class="setting-select">
+              <option value="dark">Dark</option>
+              <option value="midnight">Midnight (AMOLED)</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Text Size</div>
+              <div class="setting-hint">Adjust chat message font size</div>
+            </div>
+            <select id="setFontSize" class="setting-select">
+              <option value="sm">Small</option>
+              <option value="md">Medium</option>
+              <option value="lg">Large</option>
+            </select>
+          </div>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Compact Messages</div>
+              <div class="setting-hint">Tighter spacing between chat messages</div>
+            </div>
+            <input type="checkbox" id="setCompact" />
+          </label>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Reduce Animations</div>
+              <div class="setting-hint">Turn off floating logo and fade effects</div>
+            </div>
+            <input type="checkbox" id="setReduceMotion" />
+          </label>
+        </section>
+
+        <section class="settings-group">
+          <h3>Chat &amp; AI</h3>
+          <div class="setting-col">
+            <label for="setCustomPrompt" class="setting-label">Custom Instructions</label>
+            <div class="setting-hint">Tell the AI your name, vibe, or anything it should remember</div>
+            <textarea id="setCustomPrompt" class="setting-textarea" rows="3" maxlength="800" placeholder="e.g. Call me Mason, keep explanations simple with examples…"></textarea>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Reply Length</div>
+              <div class="setting-hint">Prefer short, balanced, or detailed answers</div>
+            </div>
+            <select id="setReplyLength" class="setting-select">
+              <option value="short">Short</option>
+              <option value="balanced">Balanced</option>
+              <option value="detailed">Detailed</option>
+            </select>
+          </div>
+          <div class="setting-col">
+            <div class="setting-slider-head">
+              <label for="setTemp" class="setting-label">Creativity (Temperature)</label>
+              <span id="setTempVal" class="temp-pill">1.0</span>
+            </div>
+            <input type="range" id="setTemp" min="0.2" max="1.6" step="0.1" value="1.0" />
+            <div class="slider-labels"><span>Focused</span><span>Balanced</span><span>Wild</span></div>
+          </div>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Enter to Send</div>
+              <div class="setting-hint">Off = Enter adds a newline, Ctrl+Enter sends</div>
+            </div>
+            <input type="checkbox" id="setEnterSend" checked />
+          </label>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Show Starter Prompts</div>
+              <div class="setting-hint">Display suggestion buttons on the welcome screen</div>
+            </div>
+            <input type="checkbox" id="setSuggestions" checked />
+          </label>
+        </section>
+
+        <section class="settings-group">
+          <h3>Voice &amp; Sound</h3>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Sound Effects</div>
+              <div class="setting-hint">Soft chime when sending and receiving replies</div>
+            </div>
+            <input type="checkbox" id="setSound" />
+          </label>
+          <label class="setting-row check-row">
+            <div>
+              <div class="setting-label">Auto-Read Replies</div>
+              <div class="setting-hint">Speak AI answers aloud automatically using browser voice</div>
+            </div>
+            <input type="checkbox" id="setAutoRead" />
+          </label>
+        </section>
+
+        <section class="settings-group">
+          <h3>Data &amp; Shortcuts</h3>
+          <div class="setting-hint shortcuts-hint">Shortcuts: <kbd>Ctrl+K</kbd> New chat · <kbd>Ctrl+,</kbd> Settings · <kbd>Esc</kbd> Close modals</div>
+          <div class="data-actions">
+            <button type="button" id="exportChatsBtn" class="data-btn">Export Chats (JSON)</button>
+            <button type="button" id="resetSettingsBtn" class="data-btn">Reset Settings</button>
+            <button type="button" id="clearChatsBtn" class="data-btn danger-btn">Clear All Chats</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 

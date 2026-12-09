@@ -83,16 +83,24 @@ export default {
     if (!ALLOWED_ORIGINS.includes(origin))
       return new Response("Forbidden", { status: 403, headers });
 
-    let messages, model;
+    let messages, model, settings;
     try {
-      ({ messages, model } = await request.json());
+      ({ messages, model, settings } = await request.json());
       if (!Array.isArray(messages) || messages.length === 0) throw 0;
     } catch {
       return Response.json({ error: "Invalid request" }, { status: 400, headers });
     }
 
     const modelCfg = MODELS[model] || MODELS["JaceGPT.FEM 1.0"];
-    const systemPrompt = modelCfg.prompt + " " + BASE_INSTRUCTIONS;
+    const extraParts = [];
+    if (settings?.replyLength === "short") extraParts.push("Keep your response very short, tight, and concise.");
+    else if (settings?.replyLength === "detailed") extraParts.push("Give a thorough, well-explained, detailed response.");
+    if (typeof settings?.customInstructions === "string" && settings.customInstructions.trim()) {
+      extraParts.push("User custom instructions: " + settings.customInstructions.trim().slice(0, 800));
+    }
+    const systemPrompt = modelCfg.prompt + " " + BASE_INSTRUCTIONS + (extraParts.length ? " " + extraParts.join(" ") : "");
+    const temp = Number(settings?.temperature);
+    const generationConfig = Number.isFinite(temp) ? { temperature: Math.min(2, Math.max(0, temp)) } : undefined;
 
     const contents = messages.slice(-40).map((m) => {
       const parts = [];
@@ -117,7 +125,11 @@ export default {
         {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents }),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            ...(generationConfig ? { generationConfig } : {}),
+          }),
         }
       );
 

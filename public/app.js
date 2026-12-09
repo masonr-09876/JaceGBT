@@ -32,7 +32,31 @@ const redeemForm = $("#redeemForm");
 const redeemInput = $("#redeemInput");
 const redeemFeedbackEl = $("#redeemFeedback");
 const ultraDevNotice = $("#ultraDevNotice");
+const chatSearchEl = $("#chatSearch");
+const settingsBtn = $("#settingsBtn");
+const topSettingsBtn = $("#topSettingsBtn");
+const settingsModal = $("#settingsModal");
+const closeSettingsModalBtn = $("#closeSettingsModal");
+const setThemeEl = $("#setTheme");
+const setFontSizeEl = $("#setFontSize");
+const setCompactEl = $("#setCompact");
+const setReduceMotionEl = $("#setReduceMotion");
+const setCustomPromptEl = $("#setCustomPrompt");
+const setReplyLengthEl = $("#setReplyLength");
+const setTempEl = $("#setTemp");
+const setTempValEl = $("#setTempVal");
+const setEnterSendEl = $("#setEnterSend");
+const setSuggestionsEl = $("#setSuggestions");
+const setSoundEl = $("#setSound");
+const setAutoReadEl = $("#setAutoRead");
+const exportChatsBtn = $("#exportChatsBtn");
+const resetSettingsBtn = $("#resetSettingsBtn");
+const clearChatsBtn = $("#clearChatsBtn");
 const welcomeHTML = $("#welcome").outerHTML;
+const SEND_ICON =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const STOP_ICON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
 
 const DEV_CODE = "FEMBOYJACE1";
 const CARL_CODE = "CARLGPT1";
@@ -181,6 +205,27 @@ const CARL_KEY = "jacegbt.carlUnlocked";
 const DEV_ULTRA_KEY = "jacegbt.devUltra";
 const TOKENS_KEY = "jacegbt.tokens";
 const REDEEMED_KEY = "jacegbt.redeemedCodes";
+const SETTINGS_KEY = "jacegbt.settings";
+
+const DEFAULT_SETTINGS = {
+  theme: "dark",
+  fontSize: "md",
+  compact: false,
+  reduceMotion: false,
+  customInstructions: "",
+  replyLength: "balanced",
+  temperature: 1.0,
+  enterToSend: true,
+  showSuggestions: true,
+  soundEffects: false,
+  autoRead: false,
+};
+
+let settings = { ...DEFAULT_SETTINGS };
+try {
+  const savedSet = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+  if (savedSet && typeof savedSet === "object") settings = { ...DEFAULT_SETTINGS, ...savedSet };
+} catch {}
 
 let devMode = localStorage.getItem(DEV_KEY) === "1";
 let carlUnlocked = localStorage.getItem(CARL_KEY) === "1";
@@ -204,7 +249,132 @@ if (activeModelName === "JaceGBT.FEM 1.0") activeModelName = "JaceGPT.FEM 1.0";
 let chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let currentId = null;
 let busy = false;
+let activeAbort = null;
 let pendingImages = [];
+let speakingBtn = null;
+
+function applySettings() {
+  document.body.classList.remove("theme-midnight", "theme-light", "font-sm", "font-md", "font-lg");
+  if (settings.theme === "midnight") document.body.classList.add("theme-midnight");
+  else if (settings.theme === "light") document.body.classList.add("theme-light");
+  document.body.classList.add(`font-${settings.fontSize || "md"}`);
+  document.body.classList.toggle("compact-mode", Boolean(settings.compact));
+  document.body.classList.toggle("reduce-motion", Boolean(settings.reduceMotion));
+  const sug = $("#suggestions");
+  if (sug) sug.hidden = !settings.showSuggestions;
+}
+
+function syncSettingsForm() {
+  if (setThemeEl) setThemeEl.value = settings.theme;
+  if (setFontSizeEl) setFontSizeEl.value = settings.fontSize;
+  if (setCompactEl) setCompactEl.checked = Boolean(settings.compact);
+  if (setReduceMotionEl) setReduceMotionEl.checked = Boolean(settings.reduceMotion);
+  if (setCustomPromptEl) setCustomPromptEl.value = settings.customInstructions || "";
+  if (setReplyLengthEl) setReplyLengthEl.value = settings.replyLength || "balanced";
+  if (setTempEl) setTempEl.value = String(settings.temperature ?? 1.0);
+  if (setTempValEl) setTempValEl.textContent = Number(settings.temperature ?? 1.0).toFixed(1);
+  if (setEnterSendEl) setEnterSendEl.checked = Boolean(settings.enterToSend);
+  if (setSuggestionsEl) setSuggestionsEl.checked = Boolean(settings.showSuggestions);
+  if (setSoundEl) setSoundEl.checked = Boolean(settings.soundEffects);
+  if (setAutoReadEl) setAutoReadEl.checked = Boolean(settings.autoRead);
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {}
+  applySettings();
+}
+
+function openSettingsModal() {
+  if (!settingsModal) return;
+  syncSettingsForm();
+  settingsModal.hidden = false;
+}
+function closeSettingsModal() {
+  if (settingsModal) settingsModal.hidden = true;
+}
+
+function playSound(kind) {
+  if (!settings.soundEffects) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    const now = ctx.currentTime;
+    if (kind === "send") {
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+    } else {
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+    }
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+    setTimeout(() => ctx.close().catch(() => {}), 300);
+  } catch {}
+}
+
+function stripMarkdownForSpeech(md) {
+  return String(md || "")
+    .replace(/```[\s\S]*?```/g, " code block ")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[#*_`>~]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function stopSpeaking() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (speakingBtn) {
+    speakingBtn.textContent = "🔊 Speak";
+    speakingBtn.classList.remove("speaking");
+    speakingBtn = null;
+  }
+}
+
+function speakText(text, btn) {
+  if (!window.speechSynthesis) return;
+  if (speakingBtn && speakingBtn === btn) {
+    stopSpeaking();
+    return;
+  }
+  stopSpeaking();
+  const clean = stripMarkdownForSpeech(text);
+  if (!clean) return;
+  const utter = new SpeechSynthesisUtterance(clean);
+  if (btn) {
+    speakingBtn = btn;
+    btn.textContent = "⏹ Stop";
+    btn.classList.add("speaking");
+  }
+  utter.onend = utter.onerror = () => {
+    if (speakingBtn === btn) stopSpeaking();
+  };
+  window.speechSynthesis.speak(utter);
+}
+
+function buildExtraInstructions() {
+  const parts = [];
+  if (settings.replyLength === "short") {
+    parts.push("Keep your response very short, tight, and concise.");
+  } else if (settings.replyLength === "detailed") {
+    parts.push("Give a thorough, well-explained, detailed response.");
+  }
+  const custom = (settings.customInstructions || "").trim();
+  if (custom) {
+    parts.push("User custom instructions: " + custom.slice(0, 800));
+  }
+  return parts.length ? " " + parts.join(" ") : "";
+}
 
 const save = () => {
   try {
@@ -528,7 +698,15 @@ async function addFiles(fileList) {
 // ---------- UI ----------
 function renderHistory() {
   historyEl.innerHTML = "";
-  for (const c of chats) {
+  const q = (chatSearchEl?.value || "").trim().toLowerCase();
+  const list = q
+    ? chats.filter(
+        (c) =>
+          (c.title || "").toLowerCase().includes(q) ||
+          (c.messages || []).some((m) => (m.text || "").toLowerCase().includes(q))
+      )
+    : chats;
+  for (const c of list) {
     const item = document.createElement("div");
     item.className = "hist-item" + (c.id === currentId ? " active" : "");
     item.innerHTML = `<span></span><button class="del" title="Delete">✕</button>`;
@@ -553,7 +731,40 @@ function addSystemNotice(message) {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function addMessage(role, text, images = [], modelName) {
+function attachMessageActions(msgEl, rawText, isLatest = false) {
+  const content = msgEl.querySelector(".content");
+  if (!content) return;
+  content.querySelector(".msg-actions")?.remove();
+  if (!rawText) return;
+  const bar = document.createElement("div");
+  bar.className = "msg-actions";
+  bar.innerHTML =
+    `<button type="button" class="msg-action act-copy">Copy</button>` +
+    `<button type="button" class="msg-action act-speak">🔊 Speak</button>` +
+    (isLatest ? `<button type="button" class="msg-action act-regen">↻ Regenerate</button>` : "");
+  bar.querySelector(".act-copy").onclick = (e) => {
+    navigator.clipboard.writeText(rawText).catch(() => {});
+    e.target.textContent = "Copied!";
+    setTimeout(() => (e.target.textContent = "Copy"), 1400);
+  };
+  bar.querySelector(".act-speak").onclick = (e) => speakText(rawText, e.target);
+  const regen = bar.querySelector(".act-regen");
+  if (regen) regen.onclick = () => regenerateLast();
+  content.appendChild(bar);
+}
+
+function refreshRegenButtons() {
+  messagesEl.querySelectorAll(".act-regen").forEach((b) => b.remove());
+  const assistantEls = messagesEl.querySelectorAll(".msg.assistant");
+  const lastEl = assistantEls[assistantEls.length - 1];
+  const chat = current();
+  const lastMsg = chat?.messages?.[chat.messages.length - 1];
+  if (lastEl && lastMsg && lastMsg.role === "assistant" && lastMsg.text) {
+    attachMessageActions(lastEl, lastMsg.text, true);
+  }
+}
+
+function addMessage(role, text, images = [], modelName, isLatest = false) {
   $("#welcome")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
@@ -593,6 +804,7 @@ function addMessage(role, text, images = [], modelName) {
     }
   } else {
     body.innerHTML = text ? renderMarkdown(text) : '<div class="typing"><span></span><span></span><span></span></div>';
+    if (text) attachMessageActions(el, text, isLatest);
   }
   messagesEl.appendChild(el);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -600,10 +812,13 @@ function addMessage(role, text, images = [], modelName) {
 }
 
 function bindWelcome() {
+  const sug = $("#suggestions");
+  if (sug) sug.hidden = !settings.showSuggestions;
   document.querySelectorAll(".suggestions button").forEach((b) => (b.onclick = () => send(b.textContent)));
 }
 
 function newChat() {
+  stopSpeaking();
   currentId = null;
   messagesEl.innerHTML = welcomeHTML;
   titleEl.textContent = MODE_UI[currentMode].brand;
@@ -613,13 +828,38 @@ function newChat() {
 }
 
 function openChat(id) {
+  stopSpeaking();
   currentId = id;
   const c = current();
   messagesEl.innerHTML = "";
   titleEl.textContent = c.title;
-  c.messages.forEach((m) => addMessage(m.role, m.text, m.images, m.model));
+  c.messages.forEach((m, idx) =>
+    addMessage(m.role, m.text, m.images, m.model, idx === c.messages.length - 1 && m.role === "assistant")
+  );
   renderHistory();
   if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
+}
+
+function regenerateLast() {
+  if (busy) return;
+  const chat = current();
+  if (!chat || chat.messages.length < 2) return;
+  const last = chat.messages[chat.messages.length - 1];
+  if (last.role !== "assistant") return;
+  chat.messages.pop();
+  const prevUser = chat.messages.pop();
+  if (!prevUser || prevUser.role !== "user") return;
+  save();
+  // Remove last two DOM messages
+  const msgs = messagesEl.querySelectorAll(".msg");
+  if (msgs.length >= 2) {
+    msgs[msgs.length - 1].remove();
+    msgs[msgs.length - 2].remove();
+  }
+  if (Array.isArray(prevUser.images) && prevUser.images.length) {
+    pendingImages = prevUser.images.slice();
+  }
+  send(prevUser.text || "");
 }
 
 function handleSecretCode(rawText) {
@@ -685,6 +925,8 @@ async function send(text) {
   }
 
   busy = true;
+  activeAbort = new AbortController();
+  playSound("send");
   const images = pendingImages.slice();
   pendingImages = [];
   renderPendingImages();
@@ -705,8 +947,14 @@ async function send(text) {
   autosize();
 
   const body = addMessage("assistant", "", [], chosenModel);
+  const assistantEl = body.closest(".msg");
   let reply = "";
   try {
+    const aiSettings = {
+      customInstructions: settings.customInstructions || "",
+      replyLength: settings.replyLength || "balanced",
+      temperature: Number(settings.temperature ?? 1.0),
+    };
     if (window.JACEGBT_API === "DIRECT_GEMINI") {
       const contents = chat.messages.slice(-40).map((m) => {
         const parts = [];
@@ -721,17 +969,21 @@ async function send(text) {
           parts,
         };
       });
-      const systemInstruction = { parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS }] };
+      const systemInstruction = {
+        parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS + buildExtraInstructions() }],
+      };
+      const generationConfig = { temperature: aiSettings.temperature };
       const callGemini = (mName) =>
         fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${mName}:streamGenerateContent?alt=sse`,
           {
             method: "POST",
+            signal: activeAbort.signal,
             headers: {
               "Content-Type": "application/json",
               "x-goog-api-key": window.getJaceKey(),
             },
-            body: JSON.stringify({ systemInstruction, contents }),
+            body: JSON.stringify({ systemInstruction, contents, generationConfig }),
           }
         );
       let res = await callGemini(modelCfg.apiModel);
@@ -769,8 +1021,9 @@ async function send(text) {
     } else {
       const res = await fetch((window.JACEGBT_API || "") + "/api/chat", {
         method: "POST",
+        signal: activeAbort.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: chat.messages, model: chosenModel }),
+        body: JSON.stringify({ messages: chat.messages, model: chosenModel, settings: aiSettings }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
       const reader = res.body.getReader();
@@ -786,16 +1039,39 @@ async function send(text) {
     if (!reply) throw new Error("No response received. Try again.");
     chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
     save();
-  } catch (e) {
-    if (spentToken) {
-      tokens += 1;
-      saveTokens();
+    refreshRegenButtons();
+    playSound("done");
+    if (settings.autoRead) {
+      const speakBtn = assistantEl?.querySelector(".act-speak");
+      speakText(reply, speakBtn);
     }
-    body.innerHTML = `<p class="error">⚠️ ${escapeHTML(e.message)}</p>`;
-    chat.messages.pop(); // let the user retry
-    save();
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      if (reply) {
+        chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
+        save();
+        refreshRegenButtons();
+      } else {
+        if (spentToken) {
+          tokens += 1;
+          saveTokens();
+        }
+        body.innerHTML = '<p class="error">⏹ Stopped generating.</p>';
+        chat.messages.pop();
+        save();
+      }
+    } else {
+      if (spentToken) {
+        tokens += 1;
+        saveTokens();
+      }
+      body.innerHTML = `<p class="error">⚠️ ${escapeHTML(e.message)}</p>`;
+      chat.messages.pop(); // let the user retry
+      save();
+    }
   } finally {
     busy = false;
+    activeAbort = null;
     syncTokenUI();
     populateModelSelect();
     updateSend();
@@ -808,7 +1084,21 @@ function autosize() {
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   updateSend();
 }
-function updateSend() { sendBtn.disabled = busy || (!input.value.trim() && pendingImages.length === 0); }
+function updateSend() {
+  if (busy) {
+    sendBtn.disabled = false;
+    sendBtn.classList.add("stopping");
+    sendBtn.innerHTML = STOP_ICON;
+    sendBtn.title = "Stop generating";
+    sendBtn.setAttribute("aria-label", "Stop generating");
+  } else {
+    sendBtn.classList.remove("stopping");
+    sendBtn.innerHTML = SEND_ICON;
+    sendBtn.title = "Send";
+    sendBtn.setAttribute("aria-label", "Send");
+    sendBtn.disabled = !input.value.trim() && pendingImages.length === 0;
+  }
+}
 
 // ---------- Events ----------
 if (modelSelect) {
@@ -831,6 +1121,10 @@ if (modelSelect) {
 modeBtns.forEach((btn) => {
   btn.addEventListener("click", () => setMode(btn.dataset.mode));
 });
+
+if (chatSearchEl) {
+  chatSearchEl.addEventListener("input", renderHistory);
+}
 
 if (devUltraToggle) {
   devUltraToggle.addEventListener("change", () => {
@@ -906,14 +1200,106 @@ if (redeemForm) {
     }
   });
 }
+
+// Settings modal events
+if (settingsBtn) settingsBtn.addEventListener("click", openSettingsModal);
+if (topSettingsBtn) topSettingsBtn.addEventListener("click", openSettingsModal);
+if (closeSettingsModalBtn) closeSettingsModalBtn.addEventListener("click", closeSettingsModal);
+if (settingsModal) {
+  settingsModal.addEventListener("click", (e) => {
+    if (e.target === settingsModal) closeSettingsModal();
+  });
+}
+if (setThemeEl) setThemeEl.addEventListener("change", () => { settings.theme = setThemeEl.value; saveSettings(); });
+if (setFontSizeEl) setFontSizeEl.addEventListener("change", () => { settings.fontSize = setFontSizeEl.value; saveSettings(); });
+if (setCompactEl) setCompactEl.addEventListener("change", () => { settings.compact = setCompactEl.checked; saveSettings(); });
+if (setReduceMotionEl) setReduceMotionEl.addEventListener("change", () => { settings.reduceMotion = setReduceMotionEl.checked; saveSettings(); });
+if (setCustomPromptEl) setCustomPromptEl.addEventListener("input", () => { settings.customInstructions = setCustomPromptEl.value; saveSettings(); });
+if (setReplyLengthEl) setReplyLengthEl.addEventListener("change", () => { settings.replyLength = setReplyLengthEl.value; saveSettings(); });
+if (setTempEl) {
+  setTempEl.addEventListener("input", () => {
+    settings.temperature = parseFloat(setTempEl.value) || 1.0;
+    if (setTempValEl) setTempValEl.textContent = settings.temperature.toFixed(1);
+    saveSettings();
+  });
+}
+if (setEnterSendEl) setEnterSendEl.addEventListener("change", () => { settings.enterToSend = setEnterSendEl.checked; saveSettings(); });
+if (setSuggestionsEl) setSuggestionsEl.addEventListener("change", () => { settings.showSuggestions = setSuggestionsEl.checked; saveSettings(); });
+if (setSoundEl) {
+  setSoundEl.addEventListener("change", () => {
+    settings.soundEffects = setSoundEl.checked;
+    saveSettings();
+    if (settings.soundEffects) playSound("done");
+  });
+}
+if (setAutoReadEl) {
+  setAutoReadEl.addEventListener("change", () => {
+    settings.autoRead = setAutoReadEl.checked;
+    if (!settings.autoRead) stopSpeaking();
+    saveSettings();
+  });
+}
+if (exportChatsBtn) {
+  exportChatsBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(chats, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "jacegpt-chats.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+if (resetSettingsBtn) {
+  resetSettingsBtn.addEventListener("click", () => {
+    settings = { ...DEFAULT_SETTINGS };
+    saveSettings();
+    syncSettingsForm();
+  });
+}
+if (clearChatsBtn) {
+  clearChatsBtn.addEventListener("click", () => {
+    if (!confirm("Delete all saved chats? This cannot be undone.")) return;
+    chats = [];
+    save();
+    newChat();
+    closeSettingsModal();
+  });
+}
+
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && ultraModal && !ultraModal.hidden) closeUltraModal();
+  if (e.key === "Escape") {
+    if (ultraModal && !ultraModal.hidden) closeUltraModal();
+    if (settingsModal && !settingsModal.hidden) closeSettingsModal();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    newChat();
+  } else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+    e.preventDefault();
+    if (settingsModal && settingsModal.hidden) openSettingsModal();
+    else closeSettingsModal();
+  }
 });
 
-$("#composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+$("#composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (busy && activeAbort) {
+    activeAbort.abort();
+    return;
+  }
+  send(input.value);
+});
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
+  if (e.key === "Enter") {
+    if (settings.enterToSend && !e.shiftKey) {
+      e.preventDefault();
+      if (!busy) send(input.value);
+    } else if (!settings.enterToSend && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (!busy) send(input.value);
+    }
+  }
 });
 imgBtn.addEventListener("click", () => imgInput.click());
 imgInput.addEventListener("change", () => {
@@ -946,6 +1332,7 @@ messagesEl.addEventListener("click", (e) => {
 });
 
 if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
+applySettings();
 syncAccessUI();
 newChat();
 setMode(currentMode);
