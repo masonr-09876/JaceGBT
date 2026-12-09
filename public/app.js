@@ -484,13 +484,12 @@ function populateModelSelect() {
   for (const [name, cfg] of entries) {
     const opt = document.createElement("option");
     opt.value = name;
-    let tag = "";
     if (cfg.ultra) {
-      if (unlimited) tag = "✦ Ultra";
-      else if (tokens > 0) tag = "🪙 1 Token";
-      else tag = "🔒 Ultra · 1 Token";
+      const badge = unlimited ? "✦" : tokens > 0 ? "🪙 1" : "🔒";
+      opt.textContent = `${name} (${badge})`;
+    } else {
+      opt.textContent = `${name} · ${cfg.specialty}`;
     }
-    opt.textContent = tag ? `${name} — ${cfg.specialty} (${tag})` : `${name} — ${cfg.specialty}`;
     modelSelect.appendChild(opt);
   }
 
