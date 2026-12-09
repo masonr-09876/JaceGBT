@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JaceGPT</title>
-  <meta name="description" content="JaceGPT & CarlGPT — your AI assistants." />
-  <link rel="icon" href="favicon.png" type="image/png" />
+  <meta name="description" content="JaceGPT — your AI assistant." />
+  <link id="faviconLink" rel="icon" href="favicon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
@@ -13,18 +13,41 @@
 <body>
   <aside id="sidebar">
     <div class="brand">
-      <img src="logo.png" alt="" width="32" height="32" class="logo-sm" />
+      <img id="brandLogo" src="logo.png" alt="" width="32" height="32" class="logo-sm" />
       <span id="brandName">JaceGPT</span>
+      <span id="devPill" class="dev-pill" hidden>DEV</span>
     </div>
-    <div class="mode-switch" role="group" aria-label="AI Mode">
+
+    <div id="modeSwitch" class="mode-switch" role="group" aria-label="AI Mode" hidden>
       <button type="button" class="mode-btn active" data-mode="jace">💖 JaceGPT</button>
       <button type="button" class="mode-btn" data-mode="carl">🔥 CarlGPT</button>
     </div>
+
     <button id="newChat" class="new-chat">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       New chat
     </button>
+
     <nav id="history"></nav>
+
+    <div id="devPanel" class="dev-panel" hidden>
+      <div class="dev-panel-head">
+        <span>🛠️ Dev Mode</span>
+        <button type="button" id="exitDevBtn" class="dev-exit" title="Exit Dev Mode">Exit</button>
+      </div>
+      <label class="dev-toggle">
+        <input type="checkbox" id="devUltraToggle" checked />
+        <span>Unlock Ultra Models</span>
+      </label>
+    </div>
+
+    <button type="button" id="ultraBtn" class="ultra-card">
+      <div class="ultra-card-top">
+        <span class="ultra-title">✦ Ultra Plan</span>
+        <span class="wip-tag">WIP</span>
+      </div>
+      <span class="ultra-sub">Unlock Ultra models · Coming soon</span>
+    </button>
   </aside>
 
   <main>
@@ -34,35 +57,20 @@
       </button>
       <h1 id="chatTitle">JaceGPT</h1>
       <div class="model-wrap">
-        <select id="modelSelect" class="model-select" aria-label="Select AI model">
-          <optgroup label="💖 JaceGPT Models">
-            <option value="JaceGPT.FEM 1.0">JaceGPT.FEM 1.0</option>
-            <option value="JaceGPT.FEM 2.0 Ultra">JaceGPT.FEM 2.0 Ultra</option>
-            <option value="JaceGPT.FEM UwU Max">JaceGPT.FEM UwU Max</option>
-            <option value="JaceGPT.FEM Nightingale">JaceGPT.FEM Nightingale</option>
-            <option value="JaceGPT.FEM Turbo">JaceGPT.FEM Turbo</option>
-          </optgroup>
-          <optgroup label="🔥 CarlGPT Models">
-            <option value="CarlGPT.OG 1.0">CarlGPT.OG 1.0</option>
-            <option value="CarlGPT.Boss 2.0 Ultra">CarlGPT.Boss 2.0 Ultra</option>
-            <option value="CarlGPT.Hood Raw">CarlGPT.Hood Raw</option>
-            <option value="CarlGPT.Drip Artist">CarlGPT.Drip Artist</option>
-            <option value="CarlGPT.Quickdraw">CarlGPT.Quickdraw</option>
-          </optgroup>
-        </select>
+        <select id="modelSelect" class="model-select" aria-label="Select AI model"></select>
       </div>
     </header>
 
     <section id="messages">
       <div id="welcome" class="welcome">
         <img src="logo.png" alt="JaceGPT logo" width="150" height="150" class="logo-hero" id="welcomeLogo" />
-        <div id="carlBadgeHero" class="carl-hero" hidden>C</div>
         <h2 id="welcomeTitle">Hiii~ I'm <span class="grad">JaceGPT</span> :3</h2>
         <p id="welcomeSub">Ask me anything, cutie~ code, ideas, homework, or cute pics!</p>
+        <div id="modelSpecialty" class="model-specialty"></div>
         <div class="suggestions" id="suggestions">
           <button>Explain quantum computing like I'm 10</button>
           <button>Write a Python script to rename files</button>
-          <button>Give me 5 startup ideas for students</button>
+          <button>Give me 5 cute outfit or startup ideas</button>
           <button>Generate a picture of a neon cyberpunk dragon</button>
         </div>
       </div>
@@ -85,6 +93,29 @@
       <p class="disclaimer" id="disclaimerText">JaceGPT can make mistakes. Double-check important info.</p>
     </form>
   </main>
+
+  <div id="ultraModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ultraModalTitle">
+      <button type="button" id="closeUltraModal" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-badge-row">
+        <span class="wip-pill">🚧 WORK IN PROGRESS</span>
+      </div>
+      <h2 id="ultraModalTitle"><span class="grad">JaceGPT Ultra</span></h2>
+      <p id="ultraModalMsg" class="modal-desc">
+        The Ultra Plan is currently a work in progress and not available to purchase yet.
+      </p>
+      <ul class="ultra-perks">
+        <li><strong>JaceGPT.FEM 2.0 Ultra</strong> — Deep reasoning &amp; complex problem solving</li>
+        <li><strong>JaceGPT.FEM Artist Ultra</strong> — Vivid AI pictures &amp; creative storytelling</li>
+        <li><strong>CarlGPT.Boss 2.0 Ultra</strong> — Mastermind strategy &amp; deep code (Dev)</li>
+        <li><strong>CarlGPT.Drip Ultra</strong> — Bars, drip, &amp; bold art generation (Dev)</li>
+      </ul>
+      <div id="ultraDevNotice" class="ultra-dev-notice" hidden>
+        🛠️ Dev Mode active — Ultra models are unlocked for testing!
+      </div>
+      <button type="button" class="ultra-cta" disabled>Coming Soon (Work in Progress)</button>
+    </div>
+  </div>
 
   <script src="config.js"></script>
   <script src="app.js"></script>

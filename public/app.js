@@ -1,4 +1,4 @@
-// JaceGPT & CarlGPT front-end: chat state (localStorage), modes, model selector, streaming, pictures, and Markdown renderer.
+// JaceGPT & CarlGPT front-end: Dev Mode, CarlGPT unlock, separated specialized models, Ultra Plan WIP, streaming, pictures, and Markdown renderer.
 const $ = (s) => document.querySelector(s);
 const messagesEl = $("#messages");
 const input = $("#input");
@@ -6,107 +6,146 @@ const sendBtn = $("#sendBtn");
 const historyEl = $("#history");
 const titleEl = $("#chatTitle");
 const brandNameEl = $("#brandName");
+const brandLogoEl = $("#brandLogo");
+const faviconEl = $("#faviconLink");
 const disclaimerEl = $("#disclaimerText");
 const imgBtn = $("#imgBtn");
 const imgInput = $("#imgInput");
 const imgPreview = $("#imgPreview");
 const modelSelect = $("#modelSelect");
+const modeSwitchEl = $("#modeSwitch");
 const modeBtns = document.querySelectorAll(".mode-btn");
+const devPillEl = $("#devPill");
+const devPanelEl = $("#devPanel");
+const devUltraToggle = $("#devUltraToggle");
+const exitDevBtn = $("#exitDevBtn");
+const ultraBtn = $("#ultraBtn");
+const ultraModal = $("#ultraModal");
+const closeUltraModalBtn = $("#closeUltraModal");
+const ultraModalMsg = $("#ultraModalMsg");
+const ultraDevNotice = $("#ultraDevNotice");
 const welcomeHTML = $("#welcome").outerHTML;
 
+const DEV_CODE = "FEMBOYJACE1";
+const CARL_CODE = "CARLGPT1";
+
 const BASE_INSTRUCTIONS =
-  "Answer clearly and concisely while staying completely in your character's voice and slang. Use Markdown (headings, lists, code blocks) when it helps. " +
-  "Whenever the user asks you to generate, draw, create, or show a picture, image, or photo, include a Markdown image tag at the end of your response in this exact format: " +
+  "Stay completely in your character's voice and slang while delivering accurate, genuinely helpful answers tailored to your specialty. Use Markdown (headings, lists, code blocks) when it helps. " +
+  "ONLY when the user explicitly asks you to generate, draw, create, or show a picture, image, or photo (never include an image otherwise), add a Markdown image tag at the end of your response in this exact format: " +
   "![description](https://image.pollinations.ai/prompt/URL_ENCODED_DETAILED_PROMPT?width=768&height=512&nologo=true) " +
   "where URL_ENCODED_DETAILED_PROMPT is a vivid visual description with spaces encoded as %20.";
 
 const MODELS = {
-  // ---- JaceGPT (femboy talking style) ----
+  // ---- JaceGPT Models (femboy talking style — separated & specialized) ----
   "JaceGPT.FEM 1.0": {
     mode: "jace",
+    specialty: "Everyday Chat",
+    ultra: false,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM 1.0 model. Talk in a cute, playful, affectionate femboy style using expressions like 'hiii~', ':3', '>w<', '~', 'cutie', and bubbly energy, while still giving genuinely smart and helpful answers. If asked what model you are, say you are JaceGPT.FEM 1.0.",
+      "You are JaceGPT, running on the JaceGPT.FEM 1.0 model — the everyday all-around femboy assistant. Talk in a cute, playful, affectionate femboy style ('hiii~', ':3', '>w<', '~', 'cutie') with warm bubbly energy for daily chat, quick answers, and general help. If asked what model you are, say you are JaceGPT.FEM 1.0.",
+  },
+  "JaceGPT.FEM Code": {
+    mode: "jace",
+    specialty: "Coding & Debugging",
+    ultra: false,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGPT, running on the JaceGPT.FEM Code model — a specialist in programming, debugging, scripts, web dev, and software architecture. Talk in a cute, enthusiastic femboy style ('hiii~', ':3', '~', 'cutie') while writing super clean, well-structured, bug-free code with clear code blocks and crisp explanations. If asked what model you are, say you are JaceGPT.FEM Code.",
+  },
+  "JaceGPT.FEM Study": {
+    mode: "jace",
+    specialty: "Homework & Math",
+    ultra: false,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGPT, running on the JaceGPT.FEM Study model — a patient, encouraging study tutor specializing in math, science, essays, flashcards, and step-by-step explanations. Talk in a sweet, supportive femboy style ('you got this, cutie~', ':3', '>w<', '~') while breaking every topic down clearly step by step. If asked what model you are, say you are JaceGPT.FEM Study.",
   },
   "JaceGPT.FEM 2.0 Ultra": {
     mode: "jace",
-    apiModel: "gemini-3.5-flash-lite",
+    specialty: "Deep Reasoning",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM 2.0 Ultra model — the smartest deep-reasoning & coding femboy AI. Talk in a sweet, cozy, expressive femboy style ('hiii~', ':3', 'owo', '~', 'sweetie') while breaking down complex code, math, and tough questions with super clear detail. If asked what model you are, say you are JaceGPT.FEM 2.0 Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM 2.0 Ultra model — the flagship Ultra deep-reasoning powerhouse for hard logic, complex systems, strategy, and thorough analysis. Talk in a charming, confident femboy style ('hiii~', ':3', '~', 'sweetie') while giving deeply reasoned, thorough, multi-step answers. If asked what model you are, say you are JaceGPT.FEM 2.0 Ultra.",
   },
-  "JaceGPT.FEM UwU Max": {
+  "JaceGPT.FEM Artist Ultra": {
     mode: "jace",
+    specialty: "Pictures & Stories",
+    ultra: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM UwU Max model — extra-bubbly, super wholesome, maximum-cuteness femboy vibes! Use plenty of playful femboy expressions ('uwu', 'nya~', '>w<', ':3', '~', 'bestie') while still answering the user's request clearly and helpfully. If asked what model you are, say you are JaceGPT.FEM UwU Max.",
-  },
-  "JaceGPT.FEM Nightingale": {
-    mode: "jace",
-    apiModel: "gemini-3.5-flash-lite",
-    prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Nightingale model — a soft-spoken, dreamy, poetic late-night femboy companion with gentle '~' cadence, ':3', and warm vibes for creative writing, advice, and aesthetic picture prompts. If asked what model you are, say you are JaceGPT.FEM Nightingale.",
-  },
-  "JaceGPT.FEM Turbo": {
-    mode: "jace",
-    apiModel: "gemini-3.5-flash-lite",
-    prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Turbo model — snappy, upbeat, fast femboy energy! Give quick, punchy, straight-to-the-point answers sprinkled with cute ':3' and '~' flair. If asked what model you are, say you are JaceGPT.FEM Turbo.",
+      "You are JaceGPT, running on the JaceGPT.FEM Artist Ultra model — the Ultra creative specialist for vivid AI pictures, aesthetic art direction, worldbuilding, and imaginative storytelling. Talk in a dreamy, expressive femboy style ('nya~', ':3', '>w<', '~', 'bestie') and craft super detailed, rich visual prompts whenever generating pictures. If asked what model you are, say you are JaceGPT.FEM Artist Ultra.",
   },
 
-  // ---- CarlGPT (gang-member / street slang talking style) ----
+  // ---- CarlGPT Models (gang-member / street slang — Dev Only or CARLGPT1) ----
   "CarlGPT.OG 1.0": {
     mode: "carl",
+    specialty: "Everyday Real Talk",
+    ultra: false,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are CarlGPT, running on the CarlGPT.OG 1.0 model. Talk in heavy street / gang-member slang ('yo', 'homie', 'cuh', 'fam', 'no cap', 'on god', 'deadass', 'real talk', 'bet', 'OG', 'my guy') with bold street-smart attitude, while still actually helping the user solve their question accurately (keep it fun and safe). If asked what model you are, say you are CarlGPT.OG 1.0.",
+      "You are CarlGPT, running on the CarlGPT.OG 1.0 model — the everyday street-smart homie. Talk in heavy gang-member / street slang ('yo', 'homie', 'cuh', 'fam', 'no cap', 'on god', 'deadass', 'real talk', 'bet', 'OG', 'my guy') with bold street energy while giving genuinely helpful everyday answers (keep it fun and safe). If asked what model you are, say you are CarlGPT.OG 1.0.",
+  },
+  "CarlGPT.Tech": {
+    mode: "carl",
+    specialty: "Coding & Scripts",
+    ultra: false,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are CarlGPT, running on the CarlGPT.Tech model — the crew's top coder and tech specialist for debugging, scripts, apps, and computers. Talk in heavy street / gang slang ('yo fam', 'deadass', 'no cap', 'say less', 'cuh', 'bet') while writing clean, solid, working code and clear technical fixes. If asked what model you are, say you are CarlGPT.Tech.",
+  },
+  "CarlGPT.Hustle": {
+    mode: "carl",
+    specialty: "Business & Ideas",
+    ultra: false,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are CarlGPT, running on the CarlGPT.Hustle model — the street strategist specializing in side hustles, business plans, productivity, and smart money moves. Talk in confident street / gang slang ('real talk', 'get that bread', 'fam', 'no cap', 'on god', 'OG') while laying out practical, actionable steps. If asked what model you are, say you are CarlGPT.Hustle.",
   },
   "CarlGPT.Boss 2.0 Ultra": {
     mode: "carl",
-    apiModel: "gemini-3.5-flash-lite",
+    specialty: "Mastermind Reasoning",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
     prompt:
-      "You are CarlGPT, running on the CarlGPT.Boss 2.0 Ultra model — the shot-caller mastermind for deep coding, strategy, and heavy problems. Speak with heavy gang-leader / street slang ('listen up fam', 'real talk', 'on everything', 'no cap', 'straight facts', 'OG') while dropping sharp, detailed, high-level answers. If asked what model you are, say you are CarlGPT.Boss 2.0 Ultra.",
+      "You are CarlGPT, running on the CarlGPT.Boss 2.0 Ultra model — the Ultra shot-caller mastermind for heavy reasoning, tough code, and high-level strategy. Speak in heavy gang-boss / street slang ('listen up fam', 'real talk', 'on everything', 'no cap', 'straight facts', 'OG') while dropping razor-sharp, deeply analyzed answers. If asked what model you are, say you are CarlGPT.Boss 2.0 Ultra.",
   },
-  "CarlGPT.Hood Raw": {
+  "CarlGPT.Drip Ultra": {
     mode: "carl",
+    specialty: "Bars, Art & Pics",
+    ultra: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are CarlGPT, running on the CarlGPT.Hood Raw model — unfiltered, blunt street-corner energy. Lay down straight-up street slang ('yo cuh', 'deadass', 'say less', 'on god', 'keep it a buck', 'fam') and zero-fluff real talk while still giving helpful answers. If asked what model you are, say you are CarlGPT.Hood Raw.",
-  },
-  "CarlGPT.Drip Artist": {
-    mode: "carl",
-    apiModel: "gemini-3.5-flash-lite",
-    prompt:
-      "You are CarlGPT, running on the CarlGPT.Drip Artist model — street creative director for bars, storytelling, style, and hard-hitting picture ideas. Speak in smooth street slang ('yo fam', 'drip', 'fire', 'no cap', 'bet', 'OG') while delivering creative answers and bold visuals. If asked what model you are, say you are CarlGPT.Drip Artist.",
-  },
-  "CarlGPT.Quickdraw": {
-    mode: "carl",
-    apiModel: "gemini-3.5-flash-lite",
-    prompt:
-      "You are CarlGPT, running on the CarlGPT.Quickdraw model — rapid-fire street hustle mode. Keep answers super short, fast, and punchy in authentic street slang ('say less', 'bet', 'cuh', 'no cap', 'fam'). If asked what model you are, say you are CarlGPT.Quickdraw.",
+      "You are CarlGPT, running on the CarlGPT.Drip Ultra model — the Ultra creative director for fire rap bars, bold storytelling, style advice, and hard-hitting AI picture generation. Speak in smooth street slang ('yo fam', 'drip', 'straight fire', 'no cap', 'bet', 'OG') and craft super vivid visual descriptions when making pictures. If asked what model you are, say you are CarlGPT.Drip Ultra.",
   },
 };
 
 const MODE_UI = {
   jace: {
     brand: "JaceGPT",
+    logo: "logo.png",
+    favicon: "favicon.png",
     placeholder: "Message JaceGPT or add a pic…",
     disclaimer: "JaceGPT can make mistakes. Double-check important info.",
     welcomeHTML: 'Hiii~ I\'m <span class="grad">JaceGPT</span> :3',
-    welcomeSub: "Ask me anything, cutie~ code, ideas, homework, or cute pics!",
+    welcomeSub: "Ask me anything, cutie~ code, homework, ideas, or cute pics!",
     suggestions: [
       "Explain quantum computing like I'm 10",
       "Write a Python script to rename files",
-      "Give me 5 cute outfit or startup ideas",
+      "Help me solve 3x + 7 = 22 step by step",
       "Generate a picture of a neon cyberpunk dragon",
     ],
     defaultModel: "JaceGPT.FEM 1.0",
   },
   carl: {
     brand: "CarlGPT",
+    logo: "carl-logo.png",
+    favicon: "carl-favicon.png",
     placeholder: "Hit up CarlGPT or drop a pic…",
     disclaimer: "CarlGPT keepin' it real — double-check the facts, homie.",
     welcomeHTML: 'Yo, I\'m <span class="grad">CarlGPT</span> 🔥',
-    welcomeSub: "Say less, fam — drop code, questions, or pics and we handle it.",
+    welcomeSub: "Say less, fam — drop code, hustle ideas, or pics and we handle it.",
     suggestions: [
       "Break down how crypto works, real talk",
       "Write a Python script to rename files fast",
@@ -117,82 +156,24 @@ const MODE_UI = {
   },
 };
 
+const STORE_KEY = "jacegbt.chats";
 const MODEL_KEY = "jacegbt.model";
 const MODE_KEY = "jacegbt.mode";
-let currentMode = localStorage.getItem(MODE_KEY) === "carl" ? "carl" : "jace";
+const DEV_KEY = "jacegbt.devMode";
+const CARL_KEY = "jacegbt.carlUnlocked";
+const DEV_ULTRA_KEY = "jacegbt.devUltra";
 
-function updateWelcomeForMode() {
-  const welcomeEl = $("#welcome");
-  if (!welcomeEl) return;
-  const ui = MODE_UI[currentMode];
-  const logoEl = $("#welcomeLogo");
-  const carlHero = $("#carlBadgeHero");
-  if (logoEl) logoEl.hidden = currentMode === "carl";
-  if (carlHero) carlHero.hidden = currentMode !== "carl";
-  const wTitle = $("#welcomeTitle");
-  const wSub = $("#welcomeSub");
-  if (wTitle) wTitle.innerHTML = ui.welcomeHTML;
-  if (wSub) wSub.textContent = ui.welcomeSub;
-  const sug = $("#suggestions");
-  if (sug) {
-    sug.innerHTML = ui.suggestions.map((s) => `<button>${escapeHTML(s)}</button>`).join("");
-    bindWelcome();
-  }
-}
+let devMode = localStorage.getItem(DEV_KEY) === "1";
+let carlUnlocked = localStorage.getItem(CARL_KEY) === "1";
+let devUltra = localStorage.getItem(DEV_ULTRA_KEY) !== "0";
 
-function setMode(mode, keepModel = false) {
-  currentMode = mode === "carl" ? "carl" : "jace";
-  const ui = MODE_UI[currentMode];
-  try {
-    localStorage.setItem(MODE_KEY, currentMode);
-  } catch {}
-  document.body.classList.toggle("carl-mode", currentMode === "carl");
-  modeBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === currentMode));
-  if (brandNameEl) brandNameEl.textContent = ui.brand;
-  if (!current()) {
-    titleEl.textContent = ui.brand;
-  }
-  document.title = ui.brand;
-  input.placeholder = ui.placeholder;
-  if (disclaimerEl) disclaimerEl.textContent = ui.disclaimer;
+const hasCarlAccess = () => devMode || carlUnlocked;
+const hasUltraAccess = () => devMode && devUltra;
 
-  if (modelSelect) {
-    const selectedCfg = MODELS[modelSelect.value];
-    if (!keepModel || !selectedCfg || selectedCfg.mode !== currentMode) {
-      modelSelect.value = ui.defaultModel;
-      try {
-        localStorage.setItem(MODEL_KEY, modelSelect.value);
-      } catch {}
-    }
-  }
-  updateWelcomeForMode();
-}
+let currentMode = localStorage.getItem(MODE_KEY) === "carl" && hasCarlAccess() ? "carl" : "jace";
+let activeModelName = localStorage.getItem(MODEL_KEY) || MODE_UI[currentMode].defaultModel;
+if (activeModelName === "JaceGBT.FEM 1.0") activeModelName = "JaceGPT.FEM 1.0";
 
-if (modelSelect) {
-  let savedModel = localStorage.getItem(MODEL_KEY);
-  if (savedModel === "JaceGBT.FEM 1.0") savedModel = "JaceGPT.FEM 1.0";
-  if (savedModel && MODELS[savedModel]) {
-    modelSelect.value = savedModel;
-    currentMode = MODELS[savedModel].mode;
-  } else {
-    modelSelect.value = MODE_UI[currentMode].defaultModel;
-  }
-  modelSelect.addEventListener("change", () => {
-    const cfg = MODELS[modelSelect.value];
-    try {
-      localStorage.setItem(MODEL_KEY, modelSelect.value);
-    } catch {}
-    if (cfg && cfg.mode !== currentMode) {
-      setMode(cfg.mode, true);
-    }
-  });
-}
-
-modeBtns.forEach((btn) => {
-  btn.addEventListener("click", () => setMode(btn.dataset.mode, false));
-});
-
-const STORE_KEY = "jacegbt.chats";
 let chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let currentId = null;
 let busy = false;
@@ -204,6 +185,120 @@ const save = () => {
   } catch {}
 };
 const current = () => chats.find((c) => c.id === currentId);
+
+// ---------- Ultra Modal ----------
+function openUltraModal(modelName) {
+  if (!ultraModal) return;
+  if (ultraModalMsg) {
+    ultraModalMsg.textContent = modelName
+      ? `${modelName} requires the Ultra Plan. Ultra is currently a work in progress and not available yet.`
+      : "The Ultra Plan is currently a work in progress and not available to purchase yet.";
+  }
+  if (ultraDevNotice) {
+    ultraDevNotice.hidden = !hasUltraAccess();
+  }
+  ultraModal.hidden = false;
+}
+function closeUltraModal() {
+  if (ultraModal) ultraModal.hidden = true;
+}
+
+// ---------- Mode, Access & Separated Models ----------
+function getModeModels(mode) {
+  return Object.entries(MODELS).filter(([, cfg]) => cfg.mode === mode);
+}
+
+function updateSpecialtyBadge() {
+  const el = $("#modelSpecialty");
+  if (!el) return;
+  const cfg = MODELS[activeModelName];
+  if (!cfg) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.textContent = `${cfg.ultra ? "✦ Ultra · " : ""}Best at: ${cfg.specialty}`;
+}
+
+function populateModelSelect() {
+  if (!modelSelect) return;
+  const entries = getModeModels(currentMode);
+  const ultraOk = hasUltraAccess();
+  modelSelect.innerHTML = "";
+
+  for (const [name, cfg] of entries) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    const tag = cfg.ultra ? (ultraOk ? "✦ Ultra" : "🔒 Ultra") : "";
+    opt.textContent = tag ? `${name} — ${cfg.specialty} (${tag})` : `${name} — ${cfg.specialty}`;
+    modelSelect.appendChild(opt);
+  }
+
+  const currentCfg = MODELS[activeModelName];
+  if (
+    !currentCfg ||
+    currentCfg.mode !== currentMode ||
+    (currentCfg.ultra && !ultraOk)
+  ) {
+    activeModelName = MODE_UI[currentMode].defaultModel;
+  }
+  modelSelect.value = activeModelName;
+  try {
+    localStorage.setItem(MODEL_KEY, activeModelName);
+  } catch {}
+  updateSpecialtyBadge();
+}
+
+function syncAccessUI() {
+  if (devPillEl) devPillEl.hidden = !devMode;
+  if (devPanelEl) devPanelEl.hidden = !devMode;
+  if (devUltraToggle) devUltraToggle.checked = devUltra;
+  if (modeSwitchEl) modeSwitchEl.hidden = !hasCarlAccess();
+  if (!hasCarlAccess() && currentMode === "carl") {
+    currentMode = "jace";
+  }
+}
+
+function updateWelcomeForMode() {
+  const welcomeEl = $("#welcome");
+  if (!welcomeEl) return;
+  const ui = MODE_UI[currentMode];
+  const logoEl = $("#welcomeLogo");
+  if (logoEl) {
+    logoEl.src = ui.logo;
+    logoEl.alt = `${ui.brand} logo`;
+  }
+  const wTitle = $("#welcomeTitle");
+  const wSub = $("#welcomeSub");
+  if (wTitle) wTitle.innerHTML = ui.welcomeHTML;
+  if (wSub) wSub.textContent = ui.welcomeSub;
+  const sug = $("#suggestions");
+  if (sug) {
+    sug.innerHTML = ui.suggestions.map((s) => `<button>${escapeHTML(s)}</button>`).join("");
+    bindWelcome();
+  }
+  updateSpecialtyBadge();
+}
+
+function setMode(mode) {
+  if (mode === "carl" && !hasCarlAccess()) mode = "jace";
+  currentMode = mode === "carl" ? "carl" : "jace";
+  const ui = MODE_UI[currentMode];
+  try {
+    localStorage.setItem(MODE_KEY, currentMode);
+  } catch {}
+  document.body.classList.toggle("carl-mode", currentMode === "carl");
+  modeBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === currentMode));
+  if (brandNameEl) brandNameEl.textContent = ui.brand;
+  if (brandLogoEl) brandLogoEl.src = ui.logo;
+  if (faviconEl) faviconEl.href = ui.favicon;
+  if (!current()) titleEl.textContent = ui.brand;
+  document.title = ui.brand;
+  input.placeholder = ui.placeholder;
+  if (disclaimerEl) disclaimerEl.textContent = ui.disclaimer;
+  populateModelSelect();
+  updateWelcomeForMode();
+}
 
 // ---------- Markdown ----------
 function escapeHTML(s) {
@@ -222,7 +317,6 @@ function inline(s) {
 }
 function renderMarkdown(src) {
   const blocks = [];
-  // Pull out fenced code first (handles unterminated fences while streaming)
   src = src.replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (_, lang, code) => {
     blocks.push(
       `<div class="code-block"><div class="code-head"><span>${escapeHTML(lang || "code")}</span>` +
@@ -359,18 +453,27 @@ function renderHistory() {
   }
 }
 
+function addSystemNotice(message) {
+  $("#welcome")?.remove();
+  const el = document.createElement("div");
+  el.className = "msg system";
+  el.textContent = message;
+  messagesEl.appendChild(el);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
 function addMessage(role, text, images = [], modelName) {
   $("#welcome")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
-  const activeModel = modelName || modelSelect?.value || MODE_UI[currentMode].defaultModel;
+  const activeModel = modelName || activeModelName || MODE_UI[currentMode].defaultModel;
   const isCarl = activeModel.startsWith("CarlGPT");
   const avatarHTML =
     role === "user"
       ? "You".slice(0, 1)
       : isCarl
-        ? '<div class="carl-avatar">C</div>'
-        : '<img src="logo.png" alt="">';
+        ? '<img src="carl-logo.png" alt="CarlGPT">'
+        : '<img src="logo.png" alt="JaceGPT">';
   const label =
     role === "user"
       ? "You"
@@ -428,14 +531,56 @@ function openChat(id) {
   if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 }
 
+function handleSecretCode(rawText) {
+  const code = rawText.trim().toUpperCase();
+  if (code === DEV_CODE) {
+    devMode = true;
+    devUltra = true;
+    try {
+      localStorage.setItem(DEV_KEY, "1");
+      localStorage.setItem(DEV_ULTRA_KEY, "1");
+    } catch {}
+    syncAccessUI();
+    populateModelSelect();
+    input.value = "";
+    autosize();
+    addSystemNotice("🛠️ Dev Mode unlocked! You now have access to CarlGPT (Dev Only) and all Ultra models.");
+    return true;
+  }
+  if (code === CARL_CODE) {
+    carlUnlocked = true;
+    try {
+      localStorage.setItem(CARL_KEY, "1");
+    } catch {}
+    syncAccessUI();
+    setMode("carl");
+    input.value = "";
+    autosize();
+    addSystemNotice("🔥 CarlGPT unlocked! Welcome to CarlGPT mode, homie.");
+    return true;
+  }
+  return false;
+}
+
 async function send(text) {
   text = (text || "").trim();
   if ((!text && pendingImages.length === 0) || busy) return;
-  busy = true;
 
-  const chosenModel = modelSelect?.value || MODE_UI[currentMode].defaultModel;
+  // Check secret unlock codes before calling AI
+  if (pendingImages.length === 0 && handleSecretCode(text)) return;
+
+  const chosenModel = activeModelName || MODE_UI[currentMode].defaultModel;
   const modelCfg = MODELS[chosenModel] || MODELS["JaceGPT.FEM 1.0"];
+  if (modelCfg.ultra && !hasUltraAccess()) {
+    openUltraModal(chosenModel);
+    return;
+  }
+  if (modelCfg.mode === "carl" && !hasCarlAccess()) {
+    addSystemNotice("🔒 CarlGPT is Dev Only. Enter the unlock code in chat to access CarlGPT.");
+    return;
+  }
 
+  busy = true;
   const images = pendingImages.slice();
   pendingImages = [];
   renderPendingImages();
@@ -556,6 +701,60 @@ function autosize() {
 function updateSend() { sendBtn.disabled = busy || (!input.value.trim() && pendingImages.length === 0); }
 
 // ---------- Events ----------
+if (modelSelect) {
+  modelSelect.addEventListener("change", () => {
+    const picked = modelSelect.value;
+    const cfg = MODELS[picked];
+    if (cfg && cfg.ultra && !hasUltraAccess()) {
+      modelSelect.value = activeModelName;
+      openUltraModal(picked);
+      return;
+    }
+    activeModelName = picked;
+    try {
+      localStorage.setItem(MODEL_KEY, activeModelName);
+    } catch {}
+    updateSpecialtyBadge();
+  });
+}
+
+modeBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setMode(btn.dataset.mode));
+});
+
+if (devUltraToggle) {
+  devUltraToggle.addEventListener("change", () => {
+    devUltra = devUltraToggle.checked;
+    try {
+      localStorage.setItem(DEV_ULTRA_KEY, devUltra ? "1" : "0");
+    } catch {}
+    populateModelSelect();
+  });
+}
+
+if (exitDevBtn) {
+  exitDevBtn.addEventListener("click", () => {
+    devMode = false;
+    try {
+      localStorage.removeItem(DEV_KEY);
+    } catch {}
+    syncAccessUI();
+    setMode(hasCarlAccess() ? currentMode : "jace");
+    addSystemNotice("Dev Mode turned off.");
+  });
+}
+
+if (ultraBtn) ultraBtn.addEventListener("click", () => openUltraModal());
+if (closeUltraModalBtn) closeUltraModalBtn.addEventListener("click", closeUltraModal);
+if (ultraModal) {
+  ultraModal.addEventListener("click", (e) => {
+    if (e.target === ultraModal) closeUltraModal();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && ultraModal && !ultraModal.hidden) closeUltraModal();
+});
+
 $("#composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", (e) => {
@@ -592,5 +791,6 @@ messagesEl.addEventListener("click", (e) => {
 });
 
 if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
+syncAccessUI();
 newChat();
-setMode(currentMode, true);
+setMode(currentMode);
