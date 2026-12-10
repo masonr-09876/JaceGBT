@@ -146,6 +146,7 @@
             <option value="cinematic 3D render">3D Render</option>
             <option value="detailed pixel art">Pixel Art</option>
           </select>
+          <button type="button" id="ultraVoiceBtn" class="ultra-chip" title="Open Live Voice Ultra (1 token = 5 mins, ∞ for Ultra)">Voice call</button>
           <span class="ultra-mem-note">80-msg memory</span>
         </div>
         <div id="imgPreview" class="img-preview" hidden></div>
@@ -153,6 +154,9 @@
           <input type="file" id="imgInput" accept="image/*" multiple hidden />
           <button id="imgBtn" type="button" class="attach-btn" title="Attach image" aria-label="Attach image">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          </button>
+          <button id="voiceCallBtn" type="button" class="attach-btn voice-launch-btn" title="Live Voice Ultra (1 token = 5 mins · ∞ for Ultra members)" aria-label="Live Voice Ultra">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
           <textarea id="input" rows="1" placeholder="Write a message..." autofocus></textarea>
           <button id="sendBtn" type="submit" aria-label="Send">
@@ -172,7 +176,7 @@
       </div>
       <h2 id="ultraModalTitle">Ultra Hub</h2>
       <p id="ultraModalMsg" class="modal-desc">
-        Spend 1 token per Ultra message, or check back when the Ultra subscription opens.
+        Spend 1 token per Ultra message (or 1 token for 5 mins of Live Voice), or get unlimited access with Ultra.
       </p>
 
       <div class="modal-tabs ultra-tabs" role="tablist">
@@ -192,7 +196,8 @@
 
           <div class="ultra-compare">
             <div class="uc-head"><span>Feature</span><span>Free</span><span class="uc-ultra">Ultra</span></div>
-            <div class="uc-row"><span>Specialized models</span><span>3</span><span class="uc-ultra">All + 4 Ultra</span></div>
+            <div class="uc-row"><span>Specialized models</span><span>3</span><span class="uc-ultra">All + 5 Ultra</span></div>
+            <div class="uc-row"><span>Live Voice talking model</span><span>—</span><span class="uc-ultra">1 tok / 5m · ∞ Ultra</span></div>
             <div class="uc-row"><span>Deep Think mode</span><span>—</span><span class="uc-ultra">Included</span></div>
             <div class="uc-row"><span>HD Image Studio</span><span>768×512</span><span class="uc-ultra">1024×768 + styles</span></div>
             <div class="uc-row"><span>Chat memory</span><span>40 msgs</span><span class="uc-ultra">80 msgs (2×)</span></div>
@@ -715,6 +720,55 @@
       <div class="data-actions" style="margin-top:14px">
         <button type="button" id="pubCopyLinkBtn" class="primary-sm-btn">Copy profile link</button>
         <button type="button" id="pubSaveBtn" class="data-btn" hidden>Save to directory</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="voiceModal" class="modal-backdrop" hidden>
+    <div class="modal voice-modal" role="dialog" aria-modal="true" aria-labelledby="voiceModelName">
+      <button type="button" id="closeVoiceModal" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-badge-row">
+        <span class="wip-pill ultra-pill">Voice Ultra</span>
+        <span id="voiceTimerBadge" class="wip-pill">1 token = 5:00</span>
+        <button type="button" id="voiceExtendBtn" class="data-btn dev-xs-btn" hidden>+5m (1 tok)</button>
+      </div>
+
+      <div id="voiceStage" class="voice-stage">
+        <div class="voice-avatar-wrap">
+          <img id="voiceAvatarImg" src="logo.png" alt="Voice Ultra" class="voice-avatar" />
+          <div class="voice-ring"></div>
+        </div>
+        <h2 id="voiceModelName">JaceGPT.FEM Voice Ultra</h2>
+        <div id="voiceStatus" class="voice-status">Ready to start a live voice session.</div>
+      </div>
+
+      <div id="voiceTranscript" class="voice-transcript">
+        <div class="voice-empty">1 token unlocks 5 minutes of live voice chat (unlimited for Ultra members).</div>
+      </div>
+
+      <div class="voice-controls">
+        <button type="button" id="voiceMicBtn" class="voice-mic-btn">Start talking</button>
+        <button type="button" id="voiceStopSpeakBtn" class="data-btn" hidden>Mute reply</button>
+        <button type="button" id="voiceEndBtn" class="data-btn danger-btn">End call</button>
+      </div>
+
+      <form id="voiceFallbackForm" class="redeem-form" style="margin-bottom:10px">
+        <input id="voiceTextInput" type="text" placeholder="Or type to talk if mic isn't available..." autocomplete="off" />
+        <button type="submit">Speak</button>
+      </form>
+
+      <div class="voice-prefs">
+        <select id="voiceSelect" class="setting-select voice-select" aria-label="Voice"></select>
+        <select id="voiceRateSelect" class="setting-select voice-rate" aria-label="Speech speed">
+          <option value="0.9">0.9× speed</option>
+          <option value="1.0" selected>1.0× speed</option>
+          <option value="1.15">1.15× speed</option>
+          <option value="1.3">1.3× speed</option>
+        </select>
+        <label class="voice-handsfree">
+          <input type="checkbox" id="voiceAutoListenCheck" checked />
+          <span>Hands-free</span>
+        </label>
       </div>
     </div>
   </div>

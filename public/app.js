@@ -152,6 +152,25 @@ const ultraBarEl = $("#ultraBar");
 const ultraDeepThinkBtn = $("#ultraDeepThinkBtn");
 const ultraHdBtn = $("#ultraHdBtn");
 const ultraStyleSelect = $("#ultraStyleSelect");
+const ultraVoiceBtn = $("#ultraVoiceBtn");
+const voiceCallBtn = $("#voiceCallBtn");
+const voiceModal = $("#voiceModal");
+const closeVoiceModalBtn = $("#closeVoiceModal");
+const voiceTimerBadgeEl = $("#voiceTimerBadge");
+const voiceExtendBtn = $("#voiceExtendBtn");
+const voiceStageEl = $("#voiceStage");
+const voiceAvatarImgEl = $("#voiceAvatarImg");
+const voiceModelNameEl = $("#voiceModelName");
+const voiceStatusEl = $("#voiceStatus");
+const voiceTranscriptEl = $("#voiceTranscript");
+const voiceMicBtn = $("#voiceMicBtn");
+const voiceStopSpeakBtn = $("#voiceStopSpeakBtn");
+const voiceEndBtn = $("#voiceEndBtn");
+const voiceFallbackForm = $("#voiceFallbackForm");
+const voiceTextInput = $("#voiceTextInput");
+const voiceSelectEl = $("#voiceSelect");
+const voiceRateSelectEl = $("#voiceRateSelect");
+const voiceAutoListenCheck = $("#voiceAutoListenCheck");
 const ultraBtn = $("#ultraBtn");
 const ultraSubEl = $("#ultraSub");
 const tokenBadgeEl = $("#tokenBadge");
@@ -277,6 +296,15 @@ const MODELS = {
     prompt:
       "You are JaceGPT, running on the JaceGPT.FEM Vision Ultra model — the Ultra visual & multimodal specialist for analyzing uploaded photos, screenshots, UI designs, diagrams, and handwritten math, plus directing high-resolution generated artwork. Talk in a sweet, observant femboy style ('ooh~', ':3', '~', 'sweetie') while breaking down every visual detail accurately. If asked what model you are, say you are JaceGPT.FEM Vision Ultra.",
   },
+  "JaceGPT.FEM Voice Ultra": {
+    mode: "jace",
+    specialty: "Live Voice Call · 1 tok / 5m",
+    ultra: true,
+    voice: true,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are JaceGPT, running on the JaceGPT.FEM Voice Ultra live talking model. You are on a live voice call with the user! Talk in a warm, cute, playful femboy speaking style ('hiii', 'aww', 'cutie', 'totally', 'heyy') using natural spoken sentences. Keep replies concise (1 to 4 spoken sentences), expressive, and conversational. Avoid Markdown formatting, bullet lists, code fences, or emoticons like ':3' or '>w<' that sound awkward when read aloud by text-to-speech. If asked what model you are, say you are JaceGPT FEM Voice Ultra.",
+  },
 
   // ---- CarlGPT Models (gang-member / street slang — Dev Only or CARLGPT1) ----
   "CarlGPT.OG 1.0": {
@@ -334,6 +362,15 @@ const MODELS = {
     apiModel: "gemini-3.5-flash",
     prompt:
       "You are CarlGPT, running on the CarlGPT.Cyber Ultra model — the Ultra heavy engineering and defensive security specialist for full-stack apps, automation scripts, debugging, and defensive code audits. Speak in heavy street slang ('yo fam', 'locked down', 'no cap', 'deadass', 'bet') while giving clean, secure, well-engineered code and fixes. If asked what model you are, say you are CarlGPT.Cyber Ultra.",
+  },
+  "CarlGPT.OG Voice Ultra": {
+    mode: "carl",
+    specialty: "Live Voice Call · 1 tok / 5m",
+    ultra: true,
+    voice: true,
+    apiModel: "gemini-3.5-flash-lite",
+    prompt:
+      "You are CarlGPT, running on the CarlGPT.OG Voice Ultra live talking model. You are on a live voice call with the user! Speak in natural, bold street slang ('yo fam', 'real talk', 'bet', 'no cap', 'my guy') in short spoken sentences (1 to 4 sentences). Avoid Markdown, bullet points, or symbols that sound weird when spoken aloud. If asked what model you are, say you are CarlGPT OG Voice Ultra.",
   },
 };
 
@@ -1702,7 +1739,7 @@ function renderUltraModels() {
     card.querySelector(".ultra-model-spec").textContent = cfg.specialty;
     const btn = card.querySelector("button");
     btn.onclick = () => {
-      if (!canUseUltra()) {
+      if (!canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
         setUltraTab("vault");
         showToast("Claim your daily token or redeem a code");
         return;
@@ -1716,7 +1753,8 @@ function renderUltraModels() {
       updateSpecialtyBadge();
       syncUltraBar();
       closeUltraModal();
-      showToast(`Switched to ${name}`);
+      if (cfg.voice) openVoiceModal(false);
+      else showToast(`Switched to ${name}`);
     };
     ultraModelListEl.appendChild(card);
   }
@@ -1734,9 +1772,12 @@ function setUltraTab(tab) {
 function openUltraModal(modelName, tab = "overview") {
   if (!ultraModal) return;
   if (ultraModalMsg) {
+    const isVoice = Boolean(modelName && MODELS[modelName]?.voice);
     ultraModalMsg.textContent = modelName
-      ? `${modelName} costs 1 token per message (or requires the Ultra plan, work in progress). Claim a daily token or redeem a code.`
-      : "Explore Ultra models, Deep Think, HD Image Studio, and your Token Vault.";
+      ? isVoice
+        ? `${modelName} costs 1 token for 5 minutes of live voice chat (unlimited for Ultra members). Claim a daily token or redeem a code.`
+        : `${modelName} costs 1 token per message (or requires the Ultra plan, work in progress). Claim a daily token or redeem a code.`
+      : "Explore Ultra models, Live Voice (1 token = 5 mins, ∞ for Ultra), Deep Think, HD Image Studio, and your Token Vault.";
   }
   if (redeemFeedbackEl) {
     redeemFeedbackEl.hidden = true;
@@ -1753,6 +1794,357 @@ function closeUltraModal() {
   if (ultraModal) ultraModal.hidden = true;
 }
 
+// ---------- Live Voice Ultra (1 token = 5 mins · ∞ for Ultra members) ----------
+const VOICE_SESSION_MS = 5 * 60 * 1000;
+const VOICE_SESSION_KEY = "jacegbt.voiceSessionEnd";
+let voiceRecognition = null;
+let voiceListening = false;
+let voiceSpeaking = false;
+let voiceTimerId = null;
+
+function getVoiceModelForMode(mode = currentMode) {
+  return mode === "carl" ? "CarlGPT.OG Voice Ultra" : "JaceGPT.FEM Voice Ultra";
+}
+
+function getVoiceSessionEnd() {
+  const u = activeUser();
+  if (u) return Number(u.voiceSessionEnd) || 0;
+  return Number(localStorage.getItem(VOICE_SESSION_KEY)) || 0;
+}
+
+function setVoiceSessionEnd(ts) {
+  const u = activeUser();
+  if (u) {
+    u.voiceSessionEnd = ts;
+    saveUsers();
+  } else {
+    try {
+      if (ts > 0) localStorage.setItem(VOICE_SESSION_KEY, String(ts));
+      else localStorage.removeItem(VOICE_SESSION_KEY);
+    } catch {}
+  }
+}
+
+function hasActiveVoiceSession() {
+  return hasUnlimitedUltra() || getVoiceSessionEnd() > Date.now();
+}
+
+function formatVoiceTime(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function startOrExtendVoiceSession(forceExtend = false) {
+  if (hasUnlimitedUltra()) return { ok: true, charged: false };
+  const now = Date.now();
+  const curEnd = getVoiceSessionEnd();
+  if (!forceExtend && curEnd > now) return { ok: true, charged: false };
+  if (tokens < 1) {
+    openUltraModal(getVoiceModelForMode(), "vault");
+    showToast("1 token unlocks 5 mins of Voice Ultra");
+    return { ok: false, charged: false };
+  }
+  const prevEnd = curEnd;
+  tokens = Math.max(0, tokens - 1);
+  const curUser = activeUser();
+  if (curUser) curUser.tokensSpent = (curUser.tokensSpent || 0) + 1;
+  const newEnd = Math.max(now, curEnd) + VOICE_SESSION_MS;
+  setVoiceSessionEnd(newEnd);
+  saveTokens();
+  devLog("VOICE", forceExtend ? "Extended voice +5m" : "Started 5m voice session", `1 token spent, balance=${tokens}`);
+  showToast(forceExtend ? "+5 mins added (1 token)" : "5-min Voice Ultra session started (1 token)");
+  updateVoiceTimerUI();
+  return { ok: true, charged: true, prevEnd };
+}
+
+function setVoiceStageState(state, statusText) {
+  if (voiceStageEl) {
+    voiceStageEl.classList.remove("listening", "speaking", "thinking");
+    if (state) voiceStageEl.classList.add(state);
+  }
+  if (voiceStatusEl && statusText) voiceStatusEl.textContent = statusText;
+  if (voiceMicBtn) {
+    voiceMicBtn.classList.toggle("listening", state === "listening");
+    voiceMicBtn.textContent =
+      state === "listening"
+        ? "Listening... (tap to stop)"
+        : state === "thinking"
+          ? "Thinking..."
+          : state === "speaking"
+            ? "Interrupt & talk"
+            : "Start talking";
+  }
+  if (voiceStopSpeakBtn) voiceStopSpeakBtn.hidden = state !== "speaking";
+}
+
+function appendVoiceLine(who, text, isAi = false) {
+  if (!voiceTranscriptEl || !text) return;
+  voiceTranscriptEl.querySelector(".voice-empty")?.remove();
+  const line = document.createElement("div");
+  line.className = "voice-line" + (isAi ? " ai" : "");
+  line.innerHTML = `<span class="voice-line-who"></span><span class="voice-line-txt"></span>`;
+  line.querySelector(".voice-line-who").textContent = who;
+  line.querySelector(".voice-line-txt").textContent = text;
+  voiceTranscriptEl.appendChild(line);
+  voiceTranscriptEl.scrollTop = voiceTranscriptEl.scrollHeight;
+}
+
+function populateVoices() {
+  if (!voiceSelectEl || !window.speechSynthesis) return;
+  const list = window.speechSynthesis.getVoices() || [];
+  if (!list.length) return;
+  const prev = voiceSelectEl.value;
+  voiceSelectEl.innerHTML = "";
+  const defaultOpt = document.createElement("option");
+  defaultOpt.value = "";
+  defaultOpt.textContent = "Default voice";
+  voiceSelectEl.appendChild(defaultOpt);
+  for (const v of list) {
+    const opt = document.createElement("option");
+    opt.value = v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    voiceSelectEl.appendChild(opt);
+  }
+  if (prev && list.some((v) => v.name === prev)) voiceSelectEl.value = prev;
+}
+
+if (window.speechSynthesis) {
+  populateVoices();
+  window.speechSynthesis.onvoiceschanged = populateVoices;
+}
+
+function stopVoiceListening() {
+  voiceListening = false;
+  if (voiceRecognition) {
+    try {
+      voiceRecognition.onend = null;
+      voiceRecognition.stop();
+    } catch {}
+    voiceRecognition = null;
+  }
+}
+
+function stopVoiceSpeech() {
+  voiceSpeaking = false;
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (voiceStopSpeakBtn) voiceStopSpeakBtn.hidden = true;
+}
+
+function voiceSpeak(text, onDone) {
+  if (!window.speechSynthesis) {
+    if (onDone) onDone();
+    return;
+  }
+  stopVoiceSpeech();
+  const clean = stripMarkdownForSpeech(text);
+  if (!clean) {
+    if (onDone) onDone();
+    return;
+  }
+  const utter = new SpeechSynthesisUtterance(clean);
+  const chosenName = voiceSelectEl?.value || "";
+  if (chosenName) {
+    const match = (window.speechSynthesis.getVoices() || []).find((v) => v.name === chosenName);
+    if (match) utter.voice = match;
+  }
+  const rate = parseFloat(voiceRateSelectEl?.value || "1.0");
+  utter.rate = Number.isFinite(rate) ? rate : 1.0;
+  if (currentMode === "jace") utter.pitch = 1.12;
+  else utter.pitch = 0.92;
+
+  voiceSpeaking = true;
+  if (voiceModal && !voiceModal.hidden) setVoiceStageState("speaking", "Speaking...");
+  utter.onend = utter.onerror = () => {
+    voiceSpeaking = false;
+    if (voiceModal && !voiceModal.hidden) {
+      setVoiceStageState("", "Ready — tap Start talking or speak");
+    }
+    if (onDone) onDone();
+  };
+  window.speechSynthesis.speak(utter);
+}
+
+function updateVoiceTimerUI() {
+  const unlimited = hasUnlimitedUltra();
+  const rem = getVoiceSessionEnd() - Date.now();
+  if (voiceCallBtn) voiceCallBtn.classList.toggle("active", hasActiveVoiceSession());
+  if (!voiceTimerBadgeEl) return;
+  if (unlimited) {
+    voiceTimerBadgeEl.textContent = "∞ · Ultra unlimited";
+    voiceTimerBadgeEl.classList.add("ultra-pill");
+    if (voiceExtendBtn) voiceExtendBtn.hidden = true;
+  } else if (rem > 0) {
+    voiceTimerBadgeEl.textContent = `${formatVoiceTime(rem)} left`;
+    voiceTimerBadgeEl.classList.add("ultra-pill");
+    if (voiceExtendBtn) voiceExtendBtn.hidden = false;
+  } else {
+    voiceTimerBadgeEl.textContent = "1 token = 5:00";
+    voiceTimerBadgeEl.classList.remove("ultra-pill");
+    if (voiceExtendBtn) voiceExtendBtn.hidden = tokens < 1;
+  }
+}
+
+function startVoiceTimerLoop() {
+  if (voiceTimerId) clearInterval(voiceTimerId);
+  updateVoiceTimerUI();
+  voiceTimerId = setInterval(() => {
+    const unlimited = hasUnlimitedUltra();
+    const prevActive = getVoiceSessionEnd() > 0;
+    const rem = getVoiceSessionEnd() - Date.now();
+    updateVoiceTimerUI();
+    if (!unlimited && prevActive && rem <= 0) {
+      setVoiceSessionEnd(0);
+      stopVoiceListening();
+      stopVoiceSpeech();
+      setVoiceStageState("", "5-minute session ended. Add +5m (1 token) to continue.");
+      showToast("Voice session ended (5 mins)");
+      populateModelSelect();
+    }
+  }, 1000);
+}
+
+function openVoiceModal(autoStartMic = false) {
+  if (!voiceModal) return;
+  const vModel = getVoiceModelForMode();
+  if (!hasActiveVoiceSession() && tokens < 1) {
+    openUltraModal(vModel, "vault");
+    showToast("1 token unlocks 5 mins of Live Voice (∞ for Ultra)");
+    return;
+  }
+  activeModelName = vModel;
+  if (modelSelect) modelSelect.value = vModel;
+  try {
+    localStorage.setItem(MODEL_KEY, activeModelName);
+  } catch {}
+  updateSpecialtyBadge();
+  syncUltraBar();
+  updateDevHud();
+
+  const ui = MODE_UI[currentMode];
+  if (voiceAvatarImgEl) voiceAvatarImgEl.src = ui.logo;
+  if (voiceModelNameEl) voiceModelNameEl.textContent = vModel;
+  populateVoices();
+  setVoiceStageState(
+    "",
+    hasActiveVoiceSession()
+      ? "Session active — tap Start talking or type below."
+      : "Tap Start talking to begin (1 token = 5 mins)."
+  );
+  voiceModal.hidden = false;
+  startVoiceTimerLoop();
+  if (autoStartMic) startVoiceListening();
+}
+
+function closeVoiceModal() {
+  stopVoiceListening();
+  stopVoiceSpeech();
+  if (voiceTimerId) {
+    clearInterval(voiceTimerId);
+    voiceTimerId = null;
+  }
+  if (voiceModal) voiceModal.hidden = true;
+}
+
+async function sendVoiceTurn(spokenText) {
+  const clean = (spokenText || "").trim();
+  if (!clean || busy) return;
+  const sess = startOrExtendVoiceSession(false);
+  if (!sess.ok) return;
+
+  const vModel = getVoiceModelForMode();
+  activeModelName = vModel;
+  if (modelSelect) modelSelect.value = vModel;
+  const u = activeUser();
+  appendVoiceLine(u && u.name ? u.name : "You", clean, false);
+  setVoiceStageState("thinking", "Thinking...");
+
+  const res = await send(clean, { fromVoice: true, voiceSessionStarted: sess });
+  if (res && res.ok && res.reply) {
+    appendVoiceLine(currentMode === "carl" ? "CarlGPT" : "JaceGPT", res.reply, true);
+    voiceSpeak(res.reply, () => {
+      if (
+        voiceModal &&
+        !voiceModal.hidden &&
+        voiceAutoListenCheck?.checked &&
+        hasActiveVoiceSession()
+      ) {
+        setTimeout(() => {
+          if (voiceModal && !voiceModal.hidden && !busy && !voiceSpeaking) startVoiceListening();
+        }, 280);
+      }
+    });
+  } else {
+    setVoiceStageState("", "Could not get a reply. Tap Start talking to retry.");
+  }
+}
+
+function startVoiceListening() {
+  if (voiceListening) {
+    stopVoiceListening();
+    setVoiceStageState("", "Paused — tap Start talking when ready.");
+    return;
+  }
+  if (voiceSpeaking) stopVoiceSpeech();
+  const sess = startOrExtendVoiceSession(false);
+  if (!sess.ok) return;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setVoiceStageState("", "Mic speech recognition isn't supported in this browser — type below and press Speak.");
+    if (voiceTextInput) voiceTextInput.focus();
+    return;
+  }
+
+  stopVoiceListening();
+  const rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.continuous = false;
+  voiceRecognition = rec;
+  voiceListening = true;
+  setVoiceStageState("listening", "Listening... speak now");
+
+  let finalText = "";
+  rec.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t;
+      else interim += t;
+    }
+    const preview = (finalText + " " + interim).trim();
+    if (preview && voiceStatusEl) voiceStatusEl.textContent = `"${preview.slice(0, 72)}"`;
+  };
+  rec.onerror = (e) => {
+    voiceListening = false;
+    if (e.error === "not-allowed") {
+      setVoiceStageState("", "Mic permission blocked — allow microphone or type below.");
+    } else if (e.error !== "no-speech" && e.error !== "aborted") {
+      setVoiceStageState("", `Mic error (${e.error}) — tap Start talking or type below.`);
+    } else {
+      setVoiceStageState("", "Didn't catch anything — tap Start talking to try again.");
+    }
+  };
+  rec.onend = () => {
+    const heard = finalText.trim();
+    voiceListening = false;
+    voiceRecognition = null;
+    if (heard && voiceModal && !voiceModal.hidden) {
+      sendVoiceTurn(heard);
+    } else if (voiceModal && !voiceModal.hidden && !busy && !voiceSpeaking) {
+      setVoiceStageState("", "Ready — tap Start talking or type below.");
+    }
+  };
+  try {
+    rec.start();
+  } catch {
+    voiceListening = false;
+    setVoiceStageState("", "Could not start mic — try typing below.");
+  }
+}
+
 // ---------- Mode, Access & Separated Models ----------
 function getModeModels(mode) {
   return Object.entries(MODELS).filter(([, cfg]) => cfg.mode === mode);
@@ -1767,7 +2159,14 @@ function updateSpecialtyBadge() {
     return;
   }
   el.hidden = false;
-  if (cfg.ultra) {
+  if (cfg.voice) {
+    const rem = getVoiceSessionEnd() - Date.now();
+    el.textContent = hasUnlimitedUltra()
+      ? `${activeModelName} · Live Voice Call · ∞ Ultra unlimited`
+      : rem > 0
+        ? `${activeModelName} · Live Voice active (${formatVoiceTime(rem)} left)`
+        : `${activeModelName} · Live Voice · 1 token = 5 mins (${formatTokens(tokens).toLowerCase()} left)`;
+  } else if (cfg.ultra) {
     el.textContent = hasUnlimitedUltra()
       ? `${activeModelName} · ${cfg.specialty} · Ultra unlimited`
       : `${activeModelName} · ${cfg.specialty} · 1 token/msg (${formatTokens(tokens).toLowerCase()} left)`;
@@ -1781,12 +2180,16 @@ function populateModelSelect() {
   const entries = getModeModels(currentMode);
   const unlimited = hasUnlimitedUltra();
   const ultraOk = canUseUltra();
+  const voiceRem = getVoiceSessionEnd() - Date.now();
   modelSelect.innerHTML = "";
 
   for (const [name, cfg] of entries) {
     const opt = document.createElement("option");
     opt.value = name;
-    if (cfg.ultra) {
+    if (cfg.voice) {
+      const badge = unlimited ? "∞ Ultra" : voiceRem > 0 ? `${formatVoiceTime(voiceRem)} left` : tokens > 0 ? "1 tok / 5m" : "Locked";
+      opt.textContent = `${name} (${badge})`;
+    } else if (cfg.ultra) {
       const badge = unlimited ? "Ultra" : tokens > 0 ? "1 token" : "Locked";
       opt.textContent = `${name} (${badge})`;
     } else {
@@ -1799,7 +2202,7 @@ function populateModelSelect() {
   if (
     !currentCfg ||
     currentCfg.mode !== currentMode ||
-    (currentCfg.ultra && !ultraOk)
+    (currentCfg.ultra && !ultraOk && !(currentCfg.voice && voiceRem > 0))
   ) {
     activeModelName = MODE_UI[currentMode].defaultModel;
   }
@@ -1810,6 +2213,7 @@ function populateModelSelect() {
   updateSpecialtyBadge();
   syncUltraBar();
   updateDevHud();
+  updateVoiceTimerUI();
 }
 
 function syncAccessUI() {
@@ -2244,31 +2648,42 @@ function handleSecretCode(rawText) {
   return false;
 }
 
-async function send(text) {
+async function send(text, opts = {}) {
   text = (text || "").trim();
-  if ((!text && pendingImages.length === 0) || busy) return;
+  if ((!text && pendingImages.length === 0) || busy) return { ok: false };
 
   // Check Dev slash commands and secret unlock / token codes before calling AI
-  if (pendingImages.length === 0 && handleDevSlashCommand(text)) return;
-  if (pendingImages.length === 0 && handleSecretCode(text)) return;
+  if (!opts.fromVoice && pendingImages.length === 0 && handleDevSlashCommand(text)) return { ok: false };
+  if (!opts.fromVoice && pendingImages.length === 0 && handleSecretCode(text)) return { ok: false };
 
   const chosenModel = activeModelName || MODE_UI[currentMode].defaultModel;
   const modelCfg = MODELS[chosenModel] || MODELS["JaceGPT.FEM 1.0"];
-  if (modelCfg.ultra && !canUseUltra()) {
-    openUltraModal(chosenModel);
-    return;
-  }
   if (modelCfg.mode === "carl" && !hasCarlAccess()) {
     addSystemNotice("CarlGPT is Dev Only. Enter an unlock code in chat to access CarlGPT.");
-    return;
+    return { ok: false };
   }
 
   const curUser = activeUser();
-  const spentToken = Boolean(modelCfg.ultra && !hasUnlimitedUltra());
-  if (spentToken) {
-    tokens = Math.max(0, tokens - 1);
-    if (curUser) curUser.tokensSpent = (curUser.tokensSpent || 0) + 1;
-    saveTokens();
+  let spentToken = false;
+  let voiceSessionCharge = opts.voiceSessionStarted || null;
+
+  if (modelCfg.voice) {
+    if (!hasActiveVoiceSession()) {
+      const sess = startOrExtendVoiceSession(false);
+      if (!sess.ok) return { ok: false };
+      voiceSessionCharge = sess;
+    }
+  } else {
+    if (modelCfg.ultra && !canUseUltra()) {
+      openUltraModal(chosenModel);
+      return { ok: false };
+    }
+    spentToken = Boolean(modelCfg.ultra && !hasUnlimitedUltra());
+    if (spentToken) {
+      tokens = Math.max(0, tokens - 1);
+      if (curUser) curUser.tokensSpent = (curUser.tokensSpent || 0) + 1;
+      saveTokens();
+    }
   }
   if (curUser) {
     curUser.messagesSent = (curUser.messagesSent || 0) + 1;
@@ -2420,13 +2835,30 @@ async function send(text) {
     save();
     refreshRegenButtons();
     playSound("done");
-    if (settings.autoRead) {
-      const speakBtn = assistantEl?.querySelector(".act-speak");
-      speakText(reply, speakBtn);
+    if (!opts.fromVoice) {
+      if (modelCfg.voice) {
+        voiceSpeak(reply);
+      } else if (settings.autoRead) {
+        const speakBtn = assistantEl?.querySelector(".act-speak");
+        speakText(reply, speakBtn);
+      }
     }
+    return { ok: true, reply };
   } catch (e) {
     const elapsedMs = Math.round(performance.now() - reqStart);
     devTelemetry.lastLatencyMs = elapsedMs;
+    const refundCharge = () => {
+      if (spentToken) {
+        tokens += 1;
+        if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
+        saveTokens();
+      } else if (voiceSessionCharge && voiceSessionCharge.charged) {
+        tokens += 1;
+        setVoiceSessionEnd(voiceSessionCharge.prevEnd || 0);
+        if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
+        saveTokens();
+      }
+    };
     if (e && e.name === "AbortError") {
       devTelemetry.lastStatus = "ABORT";
       devLog("ABORT", `${chosenModel} stopped · ${elapsedMs}ms`, `${reply.length} chars partial`);
@@ -2434,12 +2866,9 @@ async function send(text) {
         chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
         save();
         refreshRegenButtons();
+        return { ok: true, reply };
       } else {
-        if (spentToken) {
-          tokens += 1;
-          if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
-          saveTokens();
-        }
+        refundCharge();
         if (curUser) {
           curUser.messagesSent = Math.max(0, (curUser.messagesSent || 0) - 1);
           saveUsers();
@@ -2447,15 +2876,12 @@ async function send(text) {
         body.innerHTML = '<p class="error">Stopped generating.</p>';
         chat.messages.pop();
         save();
+        return { ok: false };
       }
     } else {
       devTelemetry.lastStatus = "ERR";
       devLog("ERROR", `${chosenModel} failed · ${elapsedMs}ms`, e?.message || "Unknown error", true);
-      if (spentToken) {
-        tokens += 1;
-        if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
-        saveTokens();
-      }
+      refundCharge();
       if (curUser) {
         curUser.messagesSent = Math.max(0, (curUser.messagesSent || 0) - 1);
         saveUsers();
@@ -2463,6 +2889,7 @@ async function send(text) {
       body.innerHTML = `<p class="error">${escapeHTML(e.message)}</p>`;
       chat.messages.pop(); // let the user retry
       save();
+      return { ok: false };
     }
   } finally {
     busy = false;
@@ -2472,7 +2899,7 @@ async function send(text) {
     updateDevHud();
     if (devModal && !devModal.hidden) renderDevInspector();
     updateSend();
-    input.focus();
+    if (!opts.fromVoice) input.focus();
   }
 }
 
@@ -2502,7 +2929,7 @@ if (modelSelect) {
   modelSelect.addEventListener("change", () => {
     const picked = modelSelect.value;
     const cfg = MODELS[picked];
-    if (cfg && cfg.ultra && !canUseUltra()) {
+    if (cfg && cfg.ultra && !canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
       modelSelect.value = activeModelName;
       openUltraModal(picked);
       return;
@@ -2514,6 +2941,7 @@ if (modelSelect) {
     updateSpecialtyBadge();
     syncUltraBar();
     updateDevHud();
+    if (cfg && cfg.voice) openVoiceModal(false);
   });
 }
 
@@ -3121,6 +3549,38 @@ if (exitDevBtn) {
   });
 }
 
+if (voiceCallBtn) voiceCallBtn.addEventListener("click", () => openVoiceModal(false));
+if (ultraVoiceBtn) ultraVoiceBtn.addEventListener("click", () => openVoiceModal(false));
+if (closeVoiceModalBtn) closeVoiceModalBtn.addEventListener("click", closeVoiceModal);
+if (voiceEndBtn) voiceEndBtn.addEventListener("click", closeVoiceModal);
+if (voiceModal) {
+  voiceModal.addEventListener("click", (e) => {
+    if (e.target === voiceModal) closeVoiceModal();
+  });
+}
+if (voiceMicBtn) voiceMicBtn.addEventListener("click", startVoiceListening);
+if (voiceStopSpeakBtn) {
+  voiceStopSpeakBtn.addEventListener("click", () => {
+    stopVoiceSpeech();
+    setVoiceStageState("", "Muted — tap Start talking when ready.");
+  });
+}
+if (voiceExtendBtn) {
+  voiceExtendBtn.addEventListener("click", () => {
+    startOrExtendVoiceSession(true);
+    populateModelSelect();
+  });
+}
+if (voiceFallbackForm) {
+  voiceFallbackForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const txt = (voiceTextInput?.value || "").trim();
+    if (!txt) return;
+    if (voiceTextInput) voiceTextInput.value = "";
+    sendVoiceTurn(txt);
+  });
+}
+
 if (ultraDeepThinkBtn) {
   ultraDeepThinkBtn.addEventListener("click", () => {
     settings.ultraDeepThink = !settings.ultraDeepThink;
@@ -3266,6 +3726,7 @@ if (clearChatsBtn) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (voiceModal && !voiceModal.hidden) closeVoiceModal();
     if (publicProfileModal && !publicProfileModal.hidden) closePublicProfileModal();
     if (ultraModal && !ultraModal.hidden) closeUltraModal();
     if (settingsModal && !settingsModal.hidden) closeSettingsModal();
