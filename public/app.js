@@ -20,7 +20,44 @@ const devPanelEl = $("#devPanel");
 const devUltraToggle = $("#devUltraToggle");
 const devAddTokenBtn = $("#devAddTokenBtn");
 const devResetTokensBtn = $("#devResetTokensBtn");
+const devUsersBtn = $("#devUsersBtn");
 const exitDevBtn = $("#exitDevBtn");
+const userCardEl = $("#userCard");
+const userCardAvatarEl = $("#userCardAvatar");
+const userCardNameEl = $("#userCardName");
+const userCardSubEl = $("#userCardSub");
+const userModal = $("#userModal");
+const closeUserModalBtn = $("#closeUserModal");
+const userTabBtns = document.querySelectorAll("[data-user-tab]");
+const userTabProfileEl = $("#userTabProfile");
+const userTabDirectoryEl = $("#userTabDirectory");
+const userCountBadgeEl = $("#userCountBadge");
+const profileAvatarPreviewEl = $("#profileAvatarPreview");
+const userAvatarInput = $("#userAvatarInput");
+const uploadAvatarBtn = $("#uploadAvatarBtn");
+const clearAvatarBtn = $("#clearAvatarBtn");
+const avatarSwatchesEl = $("#avatarSwatches");
+const statChatsEl = $("#statChats");
+const statMsgsEl = $("#statMsgs");
+const statTokensEl = $("#statTokens");
+const statSpentEl = $("#statSpent");
+const userNameInput = $("#userNameInput");
+const userHandleInput = $("#userHandleInput");
+const userBioInput = $("#userBioInput");
+const userShareBioEl = $("#userShareBio");
+const userPlanSelect = $("#userPlanSelect");
+const userCarlCheck = $("#userCarlCheck");
+const userTokMinus = $("#userTokMinus");
+const userTokInput = $("#userTokInput");
+const userTokPlus = $("#userTokPlus");
+const userTokPlus5 = $("#userTokPlus5");
+const createUserForm = $("#createUserForm");
+const newUserNameEl = $("#newUserName");
+const newUserHandleEl = $("#newUserHandle");
+const newUserPlanEl = $("#newUserPlan");
+const newUserTokensEl = $("#newUserTokens");
+const userListEl = $("#userList");
+const toastStackEl = $("#toastStack");
 const ultraBtn = $("#ultraBtn");
 const ultraSubEl = $("#ultraSub");
 const tokenBadgeEl = $("#tokenBadge");
@@ -54,9 +91,9 @@ const resetSettingsBtn = $("#resetSettingsBtn");
 const clearChatsBtn = $("#clearChatsBtn");
 const welcomeHTML = $("#welcome").outerHTML;
 const SEND_ICON =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 const STOP_ICON =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
 
 const DEV_CODE = "FEMBOYJACE1";
 const CARL_CODE = "CARLGPT1";
@@ -206,6 +243,8 @@ const DEV_ULTRA_KEY = "jacegbt.devUltra";
 const TOKENS_KEY = "jacegbt.tokens";
 const REDEEMED_KEY = "jacegbt.redeemedCodes";
 const SETTINGS_KEY = "jacegbt.settings";
+const USERS_KEY = "jacegbt.users";
+const ACTIVE_USER_KEY = "jacegbt.activeUser";
 
 const DEFAULT_SETTINGS = {
   theme: "dark",
@@ -237,8 +276,97 @@ try {
   if (Array.isArray(parsed)) redeemedCodes = parsed;
 } catch {}
 
-const hasCarlAccess = () => devMode || carlUnlocked;
-const hasUnlimitedUltra = () => devMode && devUltra;
+let chats = [];
+try {
+  const parsedChats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+  if (Array.isArray(parsedChats)) chats = parsedChats;
+} catch {}
+
+// ---------- Dev-only User Profiles ----------
+let users = [];
+try {
+  const parsedUsers = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+  if (Array.isArray(parsedUsers)) users = parsedUsers;
+} catch {}
+let activeUserId = localStorage.getItem(ACTIVE_USER_KEY) || "";
+
+function createDefaultUser() {
+  return {
+    id: "u_dev",
+    name: "Dev User",
+    handle: "@dev",
+    bio: "",
+    avatarColor: "#4a443e",
+    avatarImg: "",
+    shareBio: true,
+    plan: "dev",
+    carlAccess: true,
+    tokens,
+    redeemedCodes: redeemedCodes.slice(),
+    chats: chats.slice(),
+    messagesSent: chats.reduce((n, c) => n + (c.messages || []).filter((m) => m.role === "user").length, 0),
+    tokensSpent: 0,
+    createdAt: Date.now(),
+  };
+}
+
+function ensureUsers() {
+  if (!users.length) {
+    users.push(createDefaultUser());
+    activeUserId = users[0].id;
+    saveUsers();
+  }
+  if (!users.some((u) => u.id === activeUserId)) {
+    activeUserId = users[0].id;
+  }
+}
+
+const activeUser = () => {
+  ensureUsers();
+  return users.find((u) => u.id === activeUserId) || users[0];
+};
+
+function saveUsers() {
+  try {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    localStorage.setItem(ACTIVE_USER_KEY, activeUserId);
+  } catch {}
+}
+
+function syncUserToState() {
+  if (!devMode) return;
+  const u = activeUser();
+  chats = Array.isArray(u.chats) ? u.chats : [];
+  tokens = Math.max(0, Number(u.tokens) || 0);
+  redeemedCodes = Array.isArray(u.redeemedCodes) ? u.redeemedCodes : [];
+}
+
+function syncStateToUser() {
+  if (!devMode) return;
+  const u = activeUser();
+  u.chats = chats;
+  u.tokens = tokens;
+  u.redeemedCodes = redeemedCodes;
+  saveUsers();
+}
+
+ensureUsers();
+if (devMode) syncUserToState();
+
+const hasCarlAccess = () => {
+  if (devMode) {
+    const u = activeUser();
+    return Boolean(u.carlAccess);
+  }
+  return carlUnlocked;
+};
+const hasUnlimitedUltra = () => {
+  if (!devMode) return false;
+  const u = activeUser();
+  if (u.plan === "ultra") return true;
+  if (u.plan === "dev") return devUltra;
+  return false;
+};
 const canUseUltra = () => hasUnlimitedUltra() || tokens > 0;
 const formatTokens = (n) => `${n} ${n === 1 ? "Token" : "Tokens"}`;
 
@@ -246,12 +374,147 @@ let currentMode = localStorage.getItem(MODE_KEY) === "carl" && hasCarlAccess() ?
 let activeModelName = localStorage.getItem(MODEL_KEY) || MODE_UI[currentMode].defaultModel;
 if (activeModelName === "JaceGBT.FEM 1.0") activeModelName = "JaceGPT.FEM 1.0";
 
-let chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let currentId = null;
 let busy = false;
 let activeAbort = null;
 let pendingImages = [];
 let speakingBtn = null;
+
+function showToast(msg) {
+  if (!toastStackEl || !msg) return;
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  toastStackEl.appendChild(el);
+  setTimeout(() => {
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 220);
+  }, 2400);
+}
+
+function renderAvatarInto(el, user) {
+  if (!el) return;
+  if (user && user.avatarImg) {
+    el.style.background = "transparent";
+    el.innerHTML = `<img src="${user.avatarImg}" alt="">`;
+  } else {
+    el.style.background = (user && user.avatarColor) || "#4a443e";
+    el.textContent = ((user && user.name) || "U").trim().slice(0, 1).toUpperCase();
+  }
+}
+
+function renderUserCard() {
+  if (!userCardEl) return;
+  userCardEl.hidden = !devMode;
+  if (!devMode) return;
+  const u = activeUser();
+  renderAvatarInto(userCardAvatarEl, u);
+  if (userCardNameEl) userCardNameEl.textContent = u.name || "Dev User";
+  const planLabel = u.plan === "dev" ? "Dev" : u.plan === "ultra" ? "Ultra" : "Free";
+  if (userCardSubEl) userCardSubEl.textContent = `${u.handle || "@user"} · ${planLabel}`;
+}
+
+function renderUserDirectory() {
+  if (!userListEl) return;
+  if (userCountBadgeEl) userCountBadgeEl.textContent = String(users.length);
+  userListEl.innerHTML = "";
+  for (const u of users) {
+    const isAct = u.id === activeUserId;
+    const row = document.createElement("div");
+    row.className = "user-row" + (isAct ? " active" : "");
+    const planLabel = u.plan === "dev" ? "Dev" : u.plan === "ultra" ? "Ultra" : "Free";
+    row.innerHTML =
+      `<div class="user-avatar"></div>` +
+      `<div class="user-row-info">` +
+        `<div class="user-row-name"><span></span>${isAct ? '<span class="wip-tag">Active</span>' : ""}</div>` +
+        `<div class="user-row-sub"></div>` +
+      `</div>` +
+      `<div class="user-row-actions"></div>`;
+    renderAvatarInto(row.querySelector(".user-avatar"), u);
+    row.querySelector(".user-row-name span").textContent = u.name || "User";
+    row.querySelector(".user-row-sub").textContent = `${u.handle || "@user"} · ${planLabel} · ${u.tokens || 0} tok · ${(u.chats || []).length} chats`;
+    const acts = row.querySelector(".user-row-actions");
+    if (!isAct) {
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "data-btn";
+      sw.textContent = "Switch";
+      sw.onclick = () => switchUser(u.id);
+      acts.appendChild(sw);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "data-btn danger-btn";
+      del.textContent = "Delete";
+      del.onclick = () => deleteUser(u.id);
+      acts.appendChild(del);
+    }
+    userListEl.appendChild(row);
+  }
+}
+
+function renderUserModal() {
+  if (!devMode) return;
+  const u = activeUser();
+  renderAvatarInto(profileAvatarPreviewEl, u);
+  if (avatarSwatchesEl) {
+    avatarSwatchesEl.querySelectorAll(".swatch").forEach((s) => {
+      s.classList.toggle("active", s.dataset.color === u.avatarColor && !u.avatarImg);
+    });
+  }
+  if (statChatsEl) statChatsEl.textContent = String((u.chats || []).length);
+  if (statMsgsEl) statMsgsEl.textContent = String(u.messagesSent || 0);
+  if (statTokensEl) statTokensEl.textContent = String(u.tokens || 0);
+  if (statSpentEl) statSpentEl.textContent = String(u.tokensSpent || 0);
+  if (userNameInput) userNameInput.value = u.name || "";
+  if (userHandleInput) userHandleInput.value = u.handle || "";
+  if (userBioInput) userBioInput.value = u.bio || "";
+  if (userShareBioEl) userShareBioEl.checked = u.shareBio !== false;
+  if (userPlanSelect) userPlanSelect.value = u.plan || "dev";
+  if (userCarlCheck) userCarlCheck.checked = Boolean(u.carlAccess);
+  if (userTokInput) userTokInput.value = String(u.tokens || 0);
+  renderUserDirectory();
+}
+
+function openUserModal(tab = "profile") {
+  if (!devMode || !userModal) return;
+  syncStateToUser();
+  setUserModalTab(tab);
+  renderUserModal();
+  userModal.hidden = false;
+}
+function closeUserModal() {
+  if (userModal) userModal.hidden = true;
+}
+function setUserModalTab(tab) {
+  userTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.userTab === tab));
+  if (userTabProfileEl) userTabProfileEl.hidden = tab !== "profile";
+  if (userTabDirectoryEl) userTabDirectoryEl.hidden = tab !== "directory";
+}
+
+function switchUser(id) {
+  if (!devMode) return;
+  syncStateToUser();
+  if (!users.some((u) => u.id === id)) return;
+  activeUserId = id;
+  saveUsers();
+  syncUserToState();
+  syncAccessUI();
+  setMode(hasCarlAccess() ? currentMode : "jace");
+  newChat();
+  renderUserModal();
+  showToast(`Switched to ${activeUser().name}`);
+}
+
+function deleteUser(id) {
+  if (users.length <= 1 || id === activeUserId) return;
+  const target = users.find((u) => u.id === id);
+  if (!target) return;
+  if (!confirm(`Delete user "${target.name}" and their chats?`)) return;
+  users = users.filter((u) => u.id !== id);
+  saveUsers();
+  renderUserModal();
+  showToast(`Deleted ${target.name}`);
+}
 
 function applySettings() {
   document.body.classList.remove("theme-midnight", "theme-light", "font-sm", "font-md", "font-lg");
@@ -364,6 +627,13 @@ function speakText(text, btn) {
 
 function buildExtraInstructions() {
   const parts = [];
+  if (devMode) {
+    const u = activeUser();
+    if (u && u.shareBio !== false) {
+      if (u.name && u.name !== "Dev User") parts.push(`The user's name is ${u.name}.`);
+      if (u.bio && u.bio.trim()) parts.push(`User profile bio: ${u.bio.trim().slice(0, 240)}`);
+    }
+  }
   if (settings.replyLength === "short") {
     parts.push("Keep your response very short, tight, and concise.");
   } else if (settings.replyLength === "detailed") {
@@ -378,16 +648,25 @@ function buildExtraInstructions() {
 
 const save = () => {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(chats));
+    if (devMode) {
+      syncStateToUser();
+    } else {
+      localStorage.setItem(STORE_KEY, JSON.stringify(chats));
+    }
   } catch {}
 };
 const saveTokens = () => {
   try {
-    localStorage.setItem(TOKENS_KEY, String(tokens));
-    localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemedCodes));
+    if (devMode) {
+      syncStateToUser();
+    } else {
+      localStorage.setItem(TOKENS_KEY, String(tokens));
+      localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemedCodes));
+    }
   } catch {}
   syncTokenUI();
   populateModelSelect();
+  if (userModal && !userModal.hidden) renderUserModal();
 };
 const current = () => chats.find((c) => c.id === currentId);
 
@@ -516,6 +795,7 @@ function syncAccessUI() {
   if (!hasCarlAccess() && currentMode === "carl") {
     currentMode = "jace";
   }
+  renderUserCard();
   syncTokenUI();
 }
 
@@ -769,19 +1049,26 @@ function addMessage(role, text, images = [], modelName, isLatest = false) {
   el.className = `msg ${role}`;
   const activeModel = modelName || activeModelName || MODE_UI[currentMode].defaultModel;
   const isCarl = activeModel.startsWith("CarlGPT");
+  const u = devMode ? activeUser() : null;
+  const userLabel = u && u.name ? u.name : "You";
   const avatarHTML =
     role === "user"
-      ? "You".slice(0, 1)
+      ? escapeHTML(userLabel.slice(0, 1).toUpperCase())
       : isCarl
         ? '<img src="carl-logo.png" alt="CarlGPT">'
         : '<img src="logo.png" alt="JaceGPT">';
   const label =
     role === "user"
-      ? "You"
+      ? escapeHTML(userLabel)
       : `${isCarl ? "CarlGPT" : "JaceGPT"} <span class="model-badge">${escapeHTML(activeModel)}</span>`;
   el.innerHTML =
     `<div class="avatar">${avatarHTML}</div>` +
     `<div class="content" style="flex:1;min-width:0"><div class="name">${label}</div><div class="body"></div></div>`;
+  if (role === "user" && u) {
+    const avEl = el.querySelector(".avatar");
+    avEl.classList.add("has-custom");
+    renderAvatarInto(avEl, u);
+  }
   const body = el.querySelector(".body");
   if (role === "user") {
     if (images && images.length) {
@@ -870,15 +1157,23 @@ function handleSecretCode(rawText) {
       localStorage.setItem(DEV_KEY, "1");
       localStorage.setItem(DEV_ULTRA_KEY, "1");
     } catch {}
+    ensureUsers();
+    syncUserToState();
     syncAccessUI();
     populateModelSelect();
+    renderHistory();
     input.value = "";
     autosize();
-    addSystemNotice("🛠️ Dev Mode unlocked! You now have access to CarlGPT (Dev Only) and unlimited Ultra models.");
+    addSystemNotice("Dev Mode unlocked. CarlGPT, Users & Profiles, and unlimited Ultra models are enabled.");
+    showToast("Dev Mode unlocked");
     return true;
   }
   if (code === CARL_CODE) {
     carlUnlocked = true;
+    if (devMode) {
+      activeUser().carlAccess = true;
+      saveUsers();
+    }
     try {
       localStorage.setItem(CARL_KEY, "1");
     } catch {}
@@ -886,7 +1181,8 @@ function handleSecretCode(rawText) {
     setMode("carl");
     input.value = "";
     autosize();
-    addSystemNotice("🔥 CarlGPT unlocked! Welcome to CarlGPT mode, homie.");
+    addSystemNotice("CarlGPT unlocked.");
+    showToast("CarlGPT unlocked");
     return true;
   }
   const tokenRes = redeemTokenCode(code);
@@ -894,6 +1190,7 @@ function handleSecretCode(rawText) {
     input.value = "";
     autosize();
     addSystemNotice(tokenRes.message);
+    showToast(tokenRes.ok ? "Token added" : "Already redeemed");
     return true;
   }
   return false;
@@ -913,14 +1210,19 @@ async function send(text) {
     return;
   }
   if (modelCfg.mode === "carl" && !hasCarlAccess()) {
-    addSystemNotice("🔒 CarlGPT is Dev Only. Enter the unlock code in chat to access CarlGPT.");
+    addSystemNotice("CarlGPT is Dev Only. Enter an unlock code in chat to access CarlGPT.");
     return;
   }
 
   const spentToken = Boolean(modelCfg.ultra && !hasUnlimitedUltra());
   if (spentToken) {
     tokens = Math.max(0, tokens - 1);
+    if (devMode) activeUser().tokensSpent = (activeUser().tokensSpent || 0) + 1;
     saveTokens();
+  }
+  if (devMode) {
+    activeUser().messagesSent = (activeUser().messagesSent || 0) + 1;
+    saveUsers();
   }
 
   busy = true;
@@ -949,8 +1251,19 @@ async function send(text) {
   const assistantEl = body.closest(".msg");
   let reply = "";
   try {
+    const profileContextParts = [];
+    if (devMode) {
+      const u = activeUser();
+      if (u && u.shareBio !== false) {
+        if (u.name && u.name !== "Dev User") profileContextParts.push(`The user's name is ${u.name}.`);
+        if (u.bio && u.bio.trim()) profileContextParts.push(`User profile bio: ${u.bio.trim().slice(0, 240)}`);
+      }
+    }
+    const mergedCustom = [profileContextParts.join(" "), (settings.customInstructions || "").trim()]
+      .filter(Boolean)
+      .join(" ");
     const aiSettings = {
-      customInstructions: settings.customInstructions || "",
+      customInstructions: mergedCustom,
       replyLength: settings.replyLength || "balanced",
       temperature: Number(settings.temperature ?? 1.0),
     };
@@ -1053,18 +1366,28 @@ async function send(text) {
       } else {
         if (spentToken) {
           tokens += 1;
+          if (devMode) activeUser().tokensSpent = Math.max(0, (activeUser().tokensSpent || 0) - 1);
           saveTokens();
         }
-        body.innerHTML = '<p class="error">⏹ Stopped generating.</p>';
+        if (devMode) {
+          activeUser().messagesSent = Math.max(0, (activeUser().messagesSent || 0) - 1);
+          saveUsers();
+        }
+        body.innerHTML = '<p class="error">Stopped generating.</p>';
         chat.messages.pop();
         save();
       }
     } else {
       if (spentToken) {
         tokens += 1;
+        if (devMode) activeUser().tokensSpent = Math.max(0, (activeUser().tokensSpent || 0) - 1);
         saveTokens();
       }
-      body.innerHTML = `<p class="error">⚠️ ${escapeHTML(e.message)}</p>`;
+      if (devMode) {
+        activeUser().messagesSent = Math.max(0, (activeUser().messagesSent || 0) - 1);
+        saveUsers();
+      }
+      body.innerHTML = `<p class="error">${escapeHTML(e.message)}</p>`;
       chat.messages.pop(); // let the user retry
       save();
     }
@@ -1140,7 +1463,7 @@ if (devAddTokenBtn) {
   devAddTokenBtn.addEventListener("click", () => {
     tokens += 1;
     saveTokens();
-    addSystemNotice(`🛠️ Dev: +1 Token added (Balance: ${formatTokens(tokens)}).`);
+    showToast(`+1 token (balance: ${tokens})`);
   });
 }
 
@@ -1149,19 +1472,175 @@ if (devResetTokensBtn) {
     tokens = 0;
     redeemedCodes = [];
     saveTokens();
-    addSystemNotice("🛠️ Dev: Tokens and redeemed codes reset.");
+    showToast("Tokens and codes reset");
+  });
+}
+
+if (devUsersBtn) devUsersBtn.addEventListener("click", () => openUserModal("directory"));
+if (userCardEl) userCardEl.addEventListener("click", () => openUserModal("profile"));
+if (closeUserModalBtn) closeUserModalBtn.addEventListener("click", closeUserModal);
+if (userModal) {
+  userModal.addEventListener("click", (e) => {
+    if (e.target === userModal) closeUserModal();
+  });
+}
+userTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setUserModalTab(btn.dataset.userTab));
+});
+
+if (uploadAvatarBtn && userAvatarInput) {
+  uploadAvatarBtn.addEventListener("click", () => userAvatarInput.click());
+  userAvatarInput.addEventListener("change", async () => {
+    const file = userAvatarInput.files?.[0];
+    userAvatarInput.value = "";
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      const img = await compressImage(file);
+      const u = activeUser();
+      u.avatarImg = `data:${img.mimeType};base64,${img.data}`;
+      saveUsers();
+      renderUserCard();
+      renderUserModal();
+      showToast("Profile photo updated");
+    } catch {}
+  });
+}
+if (clearAvatarBtn) {
+  clearAvatarBtn.addEventListener("click", () => {
+    const u = activeUser();
+    u.avatarImg = "";
+    saveUsers();
+    renderUserCard();
+    renderUserModal();
+    showToast("Profile photo removed");
+  });
+}
+if (avatarSwatchesEl) {
+  avatarSwatchesEl.addEventListener("click", (e) => {
+    const sw = e.target.closest(".swatch");
+    if (!sw) return;
+    const u = activeUser();
+    u.avatarColor = sw.dataset.color || "#4a443e";
+    u.avatarImg = "";
+    saveUsers();
+    renderUserCard();
+    renderUserModal();
+  });
+}
+if (userNameInput) {
+  userNameInput.addEventListener("input", () => {
+    const u = activeUser();
+    u.name = userNameInput.value.trim() || "Dev User";
+    saveUsers();
+    renderUserCard();
+    renderAvatarInto(profileAvatarPreviewEl, u);
+  });
+}
+if (userHandleInput) {
+  userHandleInput.addEventListener("input", () => {
+    const u = activeUser();
+    let h = userHandleInput.value.trim().replace(/\s+/g, "");
+    if (h && !h.startsWith("@")) h = "@" + h;
+    u.handle = h || "@user";
+    saveUsers();
+    renderUserCard();
+  });
+}
+if (userBioInput) {
+  userBioInput.addEventListener("input", () => {
+    activeUser().bio = userBioInput.value;
+    saveUsers();
+  });
+}
+if (userShareBioEl) {
+  userShareBioEl.addEventListener("change", () => {
+    activeUser().shareBio = userShareBioEl.checked;
+    saveUsers();
+  });
+}
+if (userPlanSelect) {
+  userPlanSelect.addEventListener("change", () => {
+    const u = activeUser();
+    u.plan = userPlanSelect.value;
+    if (u.plan === "dev") u.carlAccess = true;
+    saveUsers();
+    syncAccessUI();
+    setMode(hasCarlAccess() ? currentMode : "jace");
+    renderUserModal();
+    showToast(`Plan set to ${u.plan}`);
+  });
+}
+if (userCarlCheck) {
+  userCarlCheck.addEventListener("change", () => {
+    const u = activeUser();
+    u.carlAccess = userCarlCheck.checked;
+    saveUsers();
+    syncAccessUI();
+    setMode(hasCarlAccess() ? currentMode : "jace");
+  });
+}
+const setActiveUserTokens = (val) => {
+  tokens = Math.max(0, Math.min(9999, parseInt(val, 10) || 0));
+  saveTokens();
+};
+if (userTokMinus) userTokMinus.addEventListener("click", () => setActiveUserTokens(tokens - 1));
+if (userTokPlus) userTokPlus.addEventListener("click", () => setActiveUserTokens(tokens + 1));
+if (userTokPlus5) userTokPlus5.addEventListener("click", () => setActiveUserTokens(tokens + 5));
+if (userTokInput) userTokInput.addEventListener("change", () => setActiveUserTokens(userTokInput.value));
+
+if (createUserForm) {
+  createUserForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = (newUserNameEl?.value || "").trim();
+    if (!name) return;
+    let handle = (newUserHandleEl?.value || "").trim().replace(/\s+/g, "");
+    if (!handle) handle = "@" + name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || "@user";
+    if (!handle.startsWith("@")) handle = "@" + handle;
+    const plan = newUserPlanEl?.value || "free";
+    const startTok = Math.max(0, parseInt(newUserTokensEl?.value || "0", 10) || 0);
+    const palette = ["#4a443e", "#8b4f61", "#966c33", "#3f6a58", "#465a78", "#6b4d78"];
+    const newUser = {
+      id: "u_" + Date.now().toString(36),
+      name,
+      handle,
+      bio: "",
+      avatarColor: palette[users.length % palette.length],
+      avatarImg: "",
+      shareBio: true,
+      plan,
+      carlAccess: plan === "dev",
+      tokens: startTok,
+      redeemedCodes: [],
+      chats: [],
+      messagesSent: 0,
+      tokensSpent: 0,
+      createdAt: Date.now(),
+    };
+    users.push(newUser);
+    saveUsers();
+    if (newUserNameEl) newUserNameEl.value = "";
+    if (newUserHandleEl) newUserHandleEl.value = "";
+    renderUserModal();
+    showToast(`Created ${name}`);
   });
 }
 
 if (exitDevBtn) {
   exitDevBtn.addEventListener("click", () => {
+    syncStateToUser();
     devMode = false;
+    closeUserModal();
     try {
       localStorage.removeItem(DEV_KEY);
+      chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      tokens = Math.max(0, parseInt(localStorage.getItem(TOKENS_KEY) || "0", 10) || 0);
+      redeemedCodes = JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]");
     } catch {}
     syncAccessUI();
     setMode(hasCarlAccess() ? currentMode : "jace");
+    newChat();
     addSystemNotice("Dev Mode turned off.");
+    showToast("Dev Mode turned off");
   });
 }
 
@@ -1193,7 +1672,7 @@ if (redeemForm) {
         redeemFeedbackEl.classList.toggle("err", !res.ok);
         if (res.ok && redeemInput) redeemInput.value = "";
       } else {
-        redeemFeedbackEl.textContent = "⚠️ Invalid code. Double-check and try again.";
+        redeemFeedbackEl.textContent = "Invalid code. Double-check and try again.";
         redeemFeedbackEl.classList.add("err");
       }
     }
@@ -1247,6 +1726,7 @@ if (exportChatsBtn) {
     a.download = "jacegpt-chats.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Exported chats");
   });
 }
 if (resetSettingsBtn) {
@@ -1254,6 +1734,7 @@ if (resetSettingsBtn) {
     settings = { ...DEFAULT_SETTINGS };
     saveSettings();
     syncSettingsForm();
+    showToast("Settings reset");
   });
 }
 if (clearChatsBtn) {
@@ -1263,6 +1744,7 @@ if (clearChatsBtn) {
     save();
     newChat();
     closeSettingsModal();
+    showToast("Chats cleared");
   });
 }
 
@@ -1270,6 +1752,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (ultraModal && !ultraModal.hidden) closeUltraModal();
     if (settingsModal && !settingsModal.hidden) closeSettingsModal();
+    if (userModal && !userModal.hidden) closeUserModal();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     newChat();

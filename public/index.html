@@ -36,6 +36,15 @@
     <nav id="history"></nav>
 
     <div class="sidebar-bottom">
+      <button type="button" id="userCard" class="user-card" hidden>
+        <div id="userCardAvatar" class="user-avatar">M</div>
+        <div class="user-card-meta">
+          <div id="userCardName" class="user-card-name">Dev User</div>
+          <div id="userCardSub" class="user-card-sub">@dev · Dev</div>
+        </div>
+        <span class="wip-tag">DEV</span>
+      </button>
+
       <div id="devPanel" class="dev-panel" hidden>
         <div class="dev-panel-head">
           <span>Dev Mode</span>
@@ -48,6 +57,7 @@
         <div class="dev-actions">
           <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 token</button>
           <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset</button>
+          <button type="button" id="devUsersBtn" class="dev-mini-btn dev-span-2">Manage users</button>
         </div>
       </div>
 
@@ -266,6 +276,140 @@
       </div>
     </div>
   </div>
+
+  <div id="userModal" class="modal-backdrop" hidden>
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+      <button type="button" id="closeUserModal" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-badge-row">
+        <span class="wip-pill">Dev preview · Accounts</span>
+      </div>
+      <h2 id="userModalTitle">Users &amp; Profile</h2>
+      <p class="modal-desc">Manage profiles, roles, avatars, and test accounts while in Dev Mode.</p>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-user-tab="profile">Active profile</button>
+        <button type="button" class="tab-btn" data-user-tab="directory">All users (<span id="userCountBadge">1</span>)</button>
+      </div>
+
+      <div class="settings-scroll">
+        <div id="userTabProfile" class="user-tab-pane">
+          <section class="settings-group">
+            <div class="profile-hero">
+              <div id="profileAvatarPreview" class="user-avatar lg">M</div>
+              <div class="profile-avatar-actions">
+                <input type="file" id="userAvatarInput" accept="image/*" hidden />
+                <div class="profile-btn-row">
+                  <button type="button" id="uploadAvatarBtn" class="data-btn">Upload photo</button>
+                  <button type="button" id="clearAvatarBtn" class="data-btn">Remove</button>
+                </div>
+                <div id="avatarSwatches" class="swatch-row" aria-label="Avatar color">
+                  <button type="button" class="swatch" data-color="#4a443e" style="background:#4a443e" title="Stone"></button>
+                  <button type="button" class="swatch" data-color="#8b4f61" style="background:#8b4f61" title="Rose"></button>
+                  <button type="button" class="swatch" data-color="#966c33" style="background:#966c33" title="Brass"></button>
+                  <button type="button" class="swatch" data-color="#3f6a58" style="background:#3f6a58" title="Pine"></button>
+                  <button type="button" class="swatch" data-color="#465a78" style="background:#465a78" title="Slate"></button>
+                  <button type="button" class="swatch" data-color="#6b4d78" style="background:#6b4d78" title="Plum"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="user-stats" id="userStats">
+              <div class="stat-box"><span class="stat-num" id="statChats">0</span><span class="stat-lbl">Chats</span></div>
+              <div class="stat-box"><span class="stat-num" id="statMsgs">0</span><span class="stat-lbl">Messages</span></div>
+              <div class="stat-box"><span class="stat-num" id="statTokens">0</span><span class="stat-lbl">Tokens</span></div>
+              <div class="stat-box"><span class="stat-num" id="statSpent">0</span><span class="stat-lbl">Spent</span></div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="setting-col">
+                <label for="userNameInput" class="setting-label">Display name</label>
+                <input id="userNameInput" class="setting-input" type="text" maxlength="32" placeholder="Your name" />
+              </div>
+              <div class="setting-col">
+                <label for="userHandleInput" class="setting-label">Username</label>
+                <input id="userHandleInput" class="setting-input" type="text" maxlength="24" placeholder="@handle" />
+              </div>
+            </div>
+
+            <div class="setting-col">
+              <label for="userBioInput" class="setting-label">Bio / about me</label>
+              <textarea id="userBioInput" class="setting-textarea" rows="2" maxlength="240" placeholder="Short bio or preferences..."></textarea>
+            </div>
+
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Share profile with AI</div>
+                <div class="setting-hint">Let JaceGPT &amp; CarlGPT know your display name and bio</div>
+              </div>
+              <input type="checkbox" id="userShareBio" checked />
+            </label>
+          </section>
+
+          <section class="settings-group">
+            <h3>Permissions &amp; balance (Dev)</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Account plan</div>
+                <div class="setting-hint">Test Free, Ultra, or Dev permissions for this user</div>
+              </div>
+              <select id="userPlanSelect" class="setting-select">
+                <option value="dev">Dev</option>
+                <option value="ultra">Ultra</option>
+                <option value="free">Free</option>
+              </select>
+            </div>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">CarlGPT access</div>
+                <div class="setting-hint">Allow this user to switch into CarlGPT mode</div>
+              </div>
+              <input type="checkbox" id="userCarlCheck" />
+            </label>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Token balance</div>
+                <div class="setting-hint">Adjust tokens directly for testing</div>
+              </div>
+              <div class="token-stepper">
+                <button type="button" id="userTokMinus" class="data-btn">-1</button>
+                <input id="userTokInput" class="setting-input tok-num" type="number" min="0" max="9999" value="0" />
+                <button type="button" id="userTokPlus" class="data-btn">+1</button>
+                <button type="button" id="userTokPlus5" class="data-btn">+5</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div id="userTabDirectory" class="user-tab-pane" hidden>
+          <section class="settings-group">
+            <h3>Create test user</h3>
+            <form id="createUserForm" class="create-user-form">
+              <div class="form-grid-2">
+                <input id="newUserName" class="setting-input" type="text" maxlength="32" placeholder="Display name" required />
+                <input id="newUserHandle" class="setting-input" type="text" maxlength="24" placeholder="@username" />
+              </div>
+              <div class="create-user-row">
+                <select id="newUserPlan" class="setting-select">
+                  <option value="free">Free plan</option>
+                  <option value="ultra">Ultra plan</option>
+                  <option value="dev">Dev plan</option>
+                </select>
+                <input id="newUserTokens" class="setting-input tok-num" type="number" min="0" max="9999" value="1" title="Starting tokens" />
+                <button type="submit" class="primary-sm-btn">Create</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="settings-group">
+            <h3>Saved accounts</h3>
+            <div id="userList" class="user-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
