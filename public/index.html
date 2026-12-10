@@ -118,6 +118,20 @@
 
     <form id="composer">
       <div class="input-wrap">
+        <div id="ultraBar" class="ultra-bar" hidden>
+          <span class="ultra-bar-tag">ULTRA</span>
+          <button type="button" id="ultraDeepThinkBtn" class="ultra-chip" aria-pressed="false" title="Step-by-step deep analysis">Deep Think</button>
+          <button type="button" id="ultraHdBtn" class="ultra-chip active" aria-pressed="true" title="Generate 1024x768 HD images">HD Pics</button>
+          <select id="ultraStyleSelect" class="ultra-style-select" aria-label="Ultra image style" title="Ultra image art style">
+            <option value="auto">Style: Auto</option>
+            <option value="photorealistic studio photography">Photoreal</option>
+            <option value="clean anime illustration">Anime</option>
+            <option value="editorial fine art">Editorial</option>
+            <option value="cinematic 3D render">3D Render</option>
+            <option value="detailed pixel art">Pixel Art</option>
+          </select>
+          <span class="ultra-mem-note">80-msg memory</span>
+        </div>
         <div id="imgPreview" class="img-preview" hidden></div>
         <div class="input-row">
           <input type="file" id="imgInput" accept="image/*" multiple hidden />
@@ -135,31 +149,73 @@
   </main>
 
   <div id="ultraModal" class="modal-backdrop" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ultraModalTitle">
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="ultraModalTitle">
       <button type="button" id="closeUltraModal" class="modal-close" aria-label="Close">✕</button>
       <div class="modal-badge-row">
-        <span class="wip-pill">Work in progress</span>
+        <span class="wip-pill ultra-pill">Ultra · Work in progress</span>
       </div>
-      <h2 id="ultraModalTitle">Ultra &amp; Tokens</h2>
+      <h2 id="ultraModalTitle">Ultra Hub</h2>
       <p id="ultraModalMsg" class="modal-desc">
         Spend 1 token per Ultra message, or check back when the Ultra subscription opens.
       </p>
-      <div id="modalTokenBalance" class="modal-tokens">Balance: 0 tokens (1 token = 1 Ultra message)</div>
-      <form id="redeemForm" class="redeem-form">
-        <input id="redeemInput" type="text" placeholder="Redeem a code..." autocomplete="off" />
-        <button type="submit">Redeem</button>
-      </form>
-      <div id="redeemFeedback" class="redeem-feedback" hidden></div>
-      <ul class="ultra-perks">
-        <li><strong>JaceGPT.FEM 2.0 Ultra</strong> — Deep reasoning &amp; complex problems</li>
-        <li><strong>JaceGPT.FEM Artist Ultra</strong> — Pictures &amp; creative writing</li>
-        <li><strong>CarlGPT.Boss 2.0 Ultra</strong> — Heavy strategy &amp; deep code (Dev)</li>
-        <li><strong>CarlGPT.Drip Ultra</strong> — Bars, style, &amp; art prompts (Dev)</li>
-      </ul>
-      <div id="ultraDevNotice" class="ultra-dev-notice" hidden>
-        Dev Mode active — unlimited Ultra models are enabled.
+
+      <div class="modal-tabs ultra-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-ultra-tab="overview">Overview</button>
+        <button type="button" class="tab-btn" data-ultra-tab="models">Ultra models</button>
+        <button type="button" class="tab-btn" data-ultra-tab="vault">Token vault</button>
       </div>
-      <button type="button" class="ultra-cta" disabled>Subscription coming soon</button>
+
+      <div class="settings-scroll">
+        <div id="ultraTabOverview" class="user-tab-pane">
+          <div id="modalTokenBalance" class="modal-tokens">Balance: 0 tokens (1 token = 1 Ultra message)</div>
+          <form id="redeemForm" class="redeem-form">
+            <input id="redeemInput" type="text" placeholder="Redeem a code..." autocomplete="off" />
+            <button type="submit">Redeem</button>
+          </form>
+          <div id="redeemFeedback" class="redeem-feedback" hidden></div>
+
+          <div class="ultra-compare">
+            <div class="uc-head"><span>Feature</span><span>Free</span><span class="uc-ultra">Ultra</span></div>
+            <div class="uc-row"><span>Specialized models</span><span>3</span><span class="uc-ultra">All + 4 Ultra</span></div>
+            <div class="uc-row"><span>Deep Think mode</span><span>—</span><span class="uc-ultra">Included</span></div>
+            <div class="uc-row"><span>HD Image Studio</span><span>768×512</span><span class="uc-ultra">1024×768 + styles</span></div>
+            <div class="uc-row"><span>Chat memory</span><span>40 msgs</span><span class="uc-ultra">80 msgs (2×)</span></div>
+            <div class="uc-row"><span>Exclusive themes</span><span>3 themes</span><span class="uc-ultra">+ Obsidian &amp; Paper</span></div>
+            <div class="uc-row"><span>Markdown export</span><span>—</span><span class="uc-ultra">Per-reply .md</span></div>
+          </div>
+
+          <div id="ultraDevNotice" class="ultra-dev-notice" hidden>
+            Unlimited Ultra active — all Ultra models, Deep Think, HD Pics, and Ultra themes are unlocked.
+          </div>
+          <button type="button" class="ultra-cta" disabled>Subscription coming soon</button>
+        </div>
+
+        <div id="ultraTabModels" class="user-tab-pane" hidden>
+          <p class="setting-hint" style="margin:0 0 10px">Pick any Ultra model below to switch right into it (1 token/message, or unlimited with Ultra/Dev).</p>
+          <div id="ultraModelList" class="ultra-model-list"></div>
+        </div>
+
+        <div id="ultraTabVault" class="user-tab-pane" hidden>
+          <div class="daily-claim-card">
+            <div>
+              <div class="setting-label">Daily free token</div>
+              <div id="dailyClaimSub" class="setting-hint">Claim +1 free Ultra token every 24 hours.</div>
+            </div>
+            <button type="button" id="claimDailyBtn" class="primary-sm-btn">Claim +1</button>
+          </div>
+
+          <div class="user-stats vault-stats">
+            <div class="stat-box"><span class="stat-num" id="vaultBalance">0</span><span class="stat-lbl">Balance</span></div>
+            <div class="stat-box"><span class="stat-num" id="vaultSpent">0</span><span class="stat-lbl">Spent</span></div>
+            <div class="stat-box"><span class="stat-num" id="vaultCodesCount">0</span><span class="stat-lbl">Codes used</span></div>
+          </div>
+
+          <section class="settings-group">
+            <h3>Redeemed codes</h3>
+            <div id="redeemedList" class="redeemed-chips"></div>
+          </section>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -175,12 +231,14 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Theme</div>
-              <div class="setting-hint">Dark, Midnight black, or Light paper</div>
+              <div class="setting-hint">Standard themes + Ultra studio themes</div>
             </div>
             <select id="setTheme" class="setting-select">
               <option value="dark">Dark</option>
               <option value="midnight">Midnight</option>
               <option value="light">Light</option>
+              <option value="obsidian">Obsidian Gold · Ultra</option>
+              <option value="paper">Warm Paper · Ultra</option>
             </select>
           </div>
           <div class="setting-row">

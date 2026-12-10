@@ -86,12 +86,27 @@ const loginForm = $("#loginForm");
 const loginEmailEl = $("#loginEmail");
 const loginPasswordEl = $("#loginPassword");
 const toastStackEl = $("#toastStack");
+const ultraBarEl = $("#ultraBar");
+const ultraDeepThinkBtn = $("#ultraDeepThinkBtn");
+const ultraHdBtn = $("#ultraHdBtn");
+const ultraStyleSelect = $("#ultraStyleSelect");
 const ultraBtn = $("#ultraBtn");
 const ultraSubEl = $("#ultraSub");
 const tokenBadgeEl = $("#tokenBadge");
 const ultraModal = $("#ultraModal");
 const closeUltraModalBtn = $("#closeUltraModal");
 const ultraModalMsg = $("#ultraModalMsg");
+const ultraTabBtns = document.querySelectorAll("[data-ultra-tab]");
+const ultraTabOverviewEl = $("#ultraTabOverview");
+const ultraTabModelsEl = $("#ultraTabModels");
+const ultraTabVaultEl = $("#ultraTabVault");
+const ultraModelListEl = $("#ultraModelList");
+const claimDailyBtn = $("#claimDailyBtn");
+const dailyClaimSubEl = $("#dailyClaimSub");
+const vaultBalanceEl = $("#vaultBalance");
+const vaultSpentEl = $("#vaultSpent");
+const vaultCodesCountEl = $("#vaultCodesCount");
+const redeemedListEl = $("#redeemedList");
 const modalTokenBalanceEl = $("#modalTokenBalance");
 const redeemForm = $("#redeemForm");
 const redeemInput = $("#redeemInput");
@@ -133,6 +148,7 @@ const TOKEN_CODES = {
   JACEFEMBOY: 1,
   "LOVEYOURSELF-JACE": 1,
   "HIGH.HOPES": 1,
+  ULTRA1: 1,
 };
 
 const BASE_INSTRUCTIONS =
@@ -183,6 +199,22 @@ const MODELS = {
     prompt:
       "You are JaceGPT, running on the JaceGPT.FEM Artist Ultra model — the Ultra creative specialist for vivid AI pictures, aesthetic art direction, worldbuilding, and imaginative storytelling. Talk in a dreamy, expressive femboy style ('nya~', ':3', '>w<', '~', 'bestie') and craft super detailed, rich visual prompts whenever generating pictures. If asked what model you are, say you are JaceGPT.FEM Artist Ultra.",
   },
+  "JaceGPT.FEM Architect Ultra": {
+    mode: "jace",
+    specialty: "Full-Stack & Systems",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
+    prompt:
+      "You are JaceGPT, running on the JaceGPT.FEM Architect Ultra model — the Ultra full-stack software architect for complete apps, APIs, databases, system design, and clean production code. Talk in a bright, confident femboy style ('hiii~', ':3', '~', 'cutie') while delivering complete, modular, production-ready architectures and bug-free code. If asked what model you are, say you are JaceGPT.FEM Architect Ultra.",
+  },
+  "JaceGPT.FEM Vision Ultra": {
+    mode: "jace",
+    specialty: "Photos & Visual Breakdown",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
+    prompt:
+      "You are JaceGPT, running on the JaceGPT.FEM Vision Ultra model — the Ultra visual & multimodal specialist for analyzing uploaded photos, screenshots, UI designs, diagrams, and handwritten math, plus directing high-resolution generated artwork. Talk in a sweet, observant femboy style ('ooh~', ':3', '~', 'sweetie') while breaking down every visual detail accurately. If asked what model you are, say you are JaceGPT.FEM Vision Ultra.",
+  },
 
   // ---- CarlGPT Models (gang-member / street slang — Dev Only or CARLGPT1) ----
   "CarlGPT.OG 1.0": {
@@ -224,6 +256,22 @@ const MODELS = {
     apiModel: "gemini-3.5-flash-lite",
     prompt:
       "You are CarlGPT, running on the CarlGPT.Drip Ultra model — the Ultra creative director for fire rap bars, bold storytelling, style advice, and hard-hitting AI picture generation. Speak in smooth street slang ('yo fam', 'drip', 'straight fire', 'no cap', 'bet', 'OG') and craft super vivid visual descriptions when making pictures. If asked what model you are, say you are CarlGPT.Drip Ultra.",
+  },
+  "CarlGPT.Empire Ultra": {
+    mode: "carl",
+    specialty: "Scaling & Strategy",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
+    prompt:
+      "You are CarlGPT, running on the CarlGPT.Empire Ultra model — the Ultra executive strategist for scaling brands, viral marketing, pitch decks, budgets, and long-term business playbooks. Speak in sharp boss street slang ('real talk fam', 'lock in', 'no cap', 'big moves', 'OG') while mapping out concrete numbers, milestones, and execution plans. If asked what model you are, say you are CarlGPT.Empire Ultra.",
+  },
+  "CarlGPT.Cyber Ultra": {
+    mode: "carl",
+    specialty: "Heavy Code & Security",
+    ultra: true,
+    apiModel: "gemini-3.5-flash",
+    prompt:
+      "You are CarlGPT, running on the CarlGPT.Cyber Ultra model — the Ultra heavy engineering and defensive security specialist for full-stack apps, automation scripts, debugging, and defensive code audits. Speak in heavy street slang ('yo fam', 'locked down', 'no cap', 'deadass', 'bet') while giving clean, secure, well-engineered code and fixes. If asked what model you are, say you are CarlGPT.Cyber Ultra.",
   },
 };
 
@@ -270,10 +318,12 @@ const CARL_KEY = "jacegbt.carlUnlocked";
 const DEV_ULTRA_KEY = "jacegbt.devUltra";
 const TOKENS_KEY = "jacegbt.tokens";
 const REDEEMED_KEY = "jacegbt.redeemedCodes";
+const DAILY_CLAIM_KEY = "jacegbt.lastDailyClaim";
 const SETTINGS_KEY = "jacegbt.settings";
 const USERS_KEY = "jacegbt.users";
 const ACTIVE_USER_KEY = "jacegbt.activeUser";
 
+const ULTRA_THEMES = new Set(["obsidian", "paper"]);
 const DEFAULT_SETTINGS = {
   theme: "dark",
   fontSize: "md",
@@ -286,6 +336,9 @@ const DEFAULT_SETTINGS = {
   showSuggestions: true,
   soundEffects: false,
   autoRead: false,
+  ultraDeepThink: false,
+  ultraHdImages: true,
+  ultraImageStyle: "auto",
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -683,14 +736,26 @@ function deleteUser(id) {
 }
 
 function applySettings() {
-  document.body.classList.remove("theme-midnight", "theme-light", "font-sm", "font-md", "font-lg");
-  if (settings.theme === "midnight") document.body.classList.add("theme-midnight");
-  else if (settings.theme === "light") document.body.classList.add("theme-light");
+  document.body.classList.remove(
+    "theme-midnight",
+    "theme-light",
+    "theme-obsidian",
+    "theme-paper",
+    "font-sm",
+    "font-md",
+    "font-lg"
+  );
+  const theme = ULTRA_THEMES.has(settings.theme) && !canUseUltra() ? "dark" : settings.theme;
+  if (theme === "midnight") document.body.classList.add("theme-midnight");
+  else if (theme === "light") document.body.classList.add("theme-light");
+  else if (theme === "obsidian") document.body.classList.add("theme-obsidian");
+  else if (theme === "paper") document.body.classList.add("theme-paper");
   document.body.classList.add(`font-${settings.fontSize || "md"}`);
   document.body.classList.toggle("compact-mode", Boolean(settings.compact));
   document.body.classList.toggle("reduce-motion", Boolean(settings.reduceMotion));
   const sug = $("#suggestions");
   if (sug) sug.hidden = !settings.showSuggestions;
+  syncUltraBar();
 }
 
 function syncSettingsForm() {
@@ -791,7 +856,7 @@ function speakText(text, btn) {
   window.speechSynthesis.speak(utter);
 }
 
-function buildExtraInstructions() {
+function buildExtraInstructions(modelCfg) {
   const parts = [];
   const u = activeUser();
   if (u && u.shareBio !== false) {
@@ -802,6 +867,22 @@ function buildExtraInstructions() {
     parts.push("Keep your response very short, tight, and concise.");
   } else if (settings.replyLength === "detailed") {
     parts.push("Give a thorough, well-explained, detailed response.");
+  }
+  if (modelCfg && modelCfg.ultra) {
+    if (settings.ultraDeepThink) {
+      parts.push(
+        "Ultra Deep Think is enabled: carefully analyze the problem step by step, check edge cases, and present a structured, deeply verified answer."
+      );
+    }
+    if (settings.ultraHdImages) {
+      const styleNote =
+        settings.ultraImageStyle && settings.ultraImageStyle !== "auto"
+          ? ` Use a ${settings.ultraImageStyle} visual style.`
+          : "";
+      parts.push(
+        `Ultra HD Image Studio is enabled: when generating an image, use width=1024&height=768&nologo=true and craft a rich, high-detail prompt.${styleNote}`
+      );
+    }
   }
   const custom = (settings.customInstructions || "").trim();
   if (custom) {
@@ -830,7 +911,12 @@ const saveTokens = () => {
   } catch {}
   syncTokenUI();
   populateModelSelect();
+  applySettings();
   if (userModal && !userModal.hidden) renderUserModal();
+  if (ultraModal && !ultraModal.hidden) {
+    renderUltraModels();
+    renderTokenVault();
+  }
 };
 const current = () => chats.find((c) => c.id === currentId);
 
@@ -841,12 +927,12 @@ function syncTokenUI() {
   }
   if (ultraSubEl) {
     ultraSubEl.textContent = unlimited
-      ? "Unlimited Ultra active (Dev)"
+      ? "Unlimited Ultra active"
       : `${formatTokens(tokens).toLowerCase()} · 1 token per Ultra message`;
   }
   if (modalTokenBalanceEl) {
     modalTokenBalanceEl.textContent = unlimited
-      ? `Balance: ${formatTokens(tokens).toLowerCase()} (+ unlimited Ultra in Dev Mode)`
+      ? `Balance: ${formatTokens(tokens).toLowerCase()} (+ unlimited Ultra active)`
       : `Balance: ${formatTokens(tokens).toLowerCase()} (1 token = 1 Ultra message)`;
   }
   if (ultraDevNotice) {
@@ -874,13 +960,151 @@ function redeemTokenCode(rawCode) {
   };
 }
 
-// ---------- Ultra Modal ----------
-function openUltraModal(modelName) {
+// ---------- Ultra Hub, Toolbar & Daily Token Vault ----------
+function syncUltraBar() {
+  if (!ultraBarEl) return;
+  const cfg = MODELS[activeModelName];
+  const show = Boolean(cfg && cfg.ultra && canUseUltra());
+  ultraBarEl.hidden = !show;
+  if (ultraDeepThinkBtn) {
+    ultraDeepThinkBtn.classList.toggle("active", Boolean(settings.ultraDeepThink));
+    ultraDeepThinkBtn.setAttribute("aria-pressed", String(Boolean(settings.ultraDeepThink)));
+  }
+  if (ultraHdBtn) {
+    ultraHdBtn.classList.toggle("active", Boolean(settings.ultraHdImages));
+    ultraHdBtn.setAttribute("aria-pressed", String(Boolean(settings.ultraHdImages)));
+  }
+  if (ultraStyleSelect) {
+    ultraStyleSelect.value = settings.ultraImageStyle || "auto";
+    ultraStyleSelect.hidden = !settings.ultraHdImages;
+  }
+}
+
+function getLastDailyClaim() {
+  const u = activeUser();
+  if (u) return Number(u.lastDailyClaim) || 0;
+  return Number(localStorage.getItem(DAILY_CLAIM_KEY)) || 0;
+}
+
+function setLastDailyClaim(ts) {
+  const u = activeUser();
+  if (u) {
+    u.lastDailyClaim = ts;
+    saveUsers();
+  } else {
+    try {
+      localStorage.setItem(DAILY_CLAIM_KEY, String(ts));
+    } catch {}
+  }
+}
+
+function renderTokenVault() {
+  const u = activeUser();
+  if (vaultBalanceEl) vaultBalanceEl.textContent = hasUnlimitedUltra() ? `∞` : String(tokens);
+  if (vaultSpentEl) vaultSpentEl.textContent = String((u && u.tokensSpent) || 0);
+  if (vaultCodesCountEl) vaultCodesCountEl.textContent = String(redeemedCodes.length);
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const last = getLastDailyClaim();
+  const remaining = Math.max(0, last + dayMs - Date.now());
+  if (claimDailyBtn) {
+    claimDailyBtn.disabled = remaining > 0;
+    claimDailyBtn.textContent = remaining > 0 ? "Claimed" : "Claim +1";
+  }
+  if (dailyClaimSubEl) {
+    if (remaining > 0) {
+      const hrs = Math.floor(remaining / 3600000);
+      const mins = Math.ceil((remaining % 3600000) / 60000);
+      dailyClaimSubEl.textContent = `Next free token available in ${hrs}h ${mins}m.`;
+    } else {
+      dailyClaimSubEl.textContent = "Claim +1 free Ultra token every 24 hours.";
+    }
+  }
+
+  if (redeemedListEl) {
+    redeemedListEl.innerHTML = "";
+    if (!redeemedCodes.length) {
+      const empty = document.createElement("span");
+      empty.className = "setting-hint";
+      empty.textContent = "No codes redeemed yet.";
+      redeemedListEl.appendChild(empty);
+    } else {
+      for (const c of redeemedCodes) {
+        const chip = document.createElement("span");
+        chip.className = "redeemed-chip";
+        chip.textContent = c;
+        redeemedListEl.appendChild(chip);
+      }
+    }
+  }
+}
+
+function claimDailyToken() {
+  const dayMs = 24 * 60 * 60 * 1000;
+  if (Date.now() - getLastDailyClaim() < dayMs) return;
+  tokens += 1;
+  setLastDailyClaim(Date.now());
+  saveTokens();
+  renderTokenVault();
+  showToast("+1 daily Ultra token claimed");
+}
+
+function renderUltraModels() {
+  if (!ultraModelListEl) return;
+  ultraModelListEl.innerHTML = "";
+  const canCarl = hasCarlAccess();
+  const ultraOk = canUseUltra();
+  const entries = Object.entries(MODELS).filter(([, cfg]) => cfg.ultra && (cfg.mode === "jace" || canCarl));
+  for (const [name, cfg] of entries) {
+    const isAct = name === activeModelName;
+    const card = document.createElement("div");
+    card.className = "ultra-model-card" + (isAct ? " active" : "");
+    const modeTag = cfg.mode === "carl" ? "CarlGPT" : "JaceGPT";
+    card.innerHTML =
+      `<div class="ultra-model-meta">` +
+        `<div class="ultra-model-name"><span></span><span class="wip-tag">${modeTag}</span></div>` +
+        `<div class="ultra-model-spec"></div>` +
+      `</div>` +
+      `<button type="button" class="${isAct ? "data-btn" : "primary-sm-btn"}">${isAct ? "Active" : ultraOk ? "Use" : "Need token"}</button>`;
+    card.querySelector(".ultra-model-name span").textContent = name;
+    card.querySelector(".ultra-model-spec").textContent = cfg.specialty;
+    const btn = card.querySelector("button");
+    btn.onclick = () => {
+      if (!canUseUltra()) {
+        setUltraTab("vault");
+        showToast("Claim your daily token or redeem a code");
+        return;
+      }
+      if (cfg.mode !== currentMode) setMode(cfg.mode);
+      activeModelName = name;
+      if (modelSelect) modelSelect.value = name;
+      try {
+        localStorage.setItem(MODEL_KEY, activeModelName);
+      } catch {}
+      updateSpecialtyBadge();
+      syncUltraBar();
+      closeUltraModal();
+      showToast(`Switched to ${name}`);
+    };
+    ultraModelListEl.appendChild(card);
+  }
+}
+
+function setUltraTab(tab) {
+  ultraTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.ultraTab === tab));
+  if (ultraTabOverviewEl) ultraTabOverviewEl.hidden = tab !== "overview";
+  if (ultraTabModelsEl) ultraTabModelsEl.hidden = tab !== "models";
+  if (ultraTabVaultEl) ultraTabVaultEl.hidden = tab !== "vault";
+  if (tab === "models") renderUltraModels();
+  if (tab === "vault") renderTokenVault();
+}
+
+function openUltraModal(modelName, tab = "overview") {
   if (!ultraModal) return;
   if (ultraModalMsg) {
     ultraModalMsg.textContent = modelName
-      ? `${modelName} costs 1 token per message (or requires the Ultra plan, work in progress). Redeem a code below or in chat.`
-      : "Spend 1 token per Ultra message, or check back when the Ultra subscription opens.";
+      ? `${modelName} costs 1 token per message (or requires the Ultra plan, work in progress). Claim a daily token or redeem a code.`
+      : "Explore Ultra models, Deep Think, HD Image Studio, and your Token Vault.";
   }
   if (redeemFeedbackEl) {
     redeemFeedbackEl.hidden = true;
@@ -888,6 +1112,9 @@ function openUltraModal(modelName) {
     redeemFeedbackEl.classList.remove("err");
   }
   syncTokenUI();
+  setUltraTab(tab);
+  renderUltraModels();
+  renderTokenVault();
   ultraModal.hidden = false;
 }
 function closeUltraModal() {
@@ -910,7 +1137,7 @@ function updateSpecialtyBadge() {
   el.hidden = false;
   if (cfg.ultra) {
     el.textContent = hasUnlimitedUltra()
-      ? `${activeModelName} · ${cfg.specialty} · Dev unlimited`
+      ? `${activeModelName} · ${cfg.specialty} · Ultra unlimited`
       : `${activeModelName} · ${cfg.specialty} · 1 token/msg (${formatTokens(tokens).toLowerCase()} left)`;
   } else {
     el.textContent = `${activeModelName} · ${cfg.specialty}`;
@@ -949,6 +1176,7 @@ function populateModelSelect() {
     localStorage.setItem(MODEL_KEY, activeModelName);
   } catch {}
   updateSpecialtyBadge();
+  syncUltraBar();
 }
 
 function syncAccessUI() {
@@ -1174,7 +1402,7 @@ function addSystemNotice(message) {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function attachMessageActions(msgEl, rawText, isLatest = false) {
+function attachMessageActions(msgEl, rawText, isLatest = false, isUltra = false) {
   const content = msgEl.querySelector(".content");
   if (!content) return;
   content.querySelector(".msg-actions")?.remove();
@@ -1184,6 +1412,7 @@ function attachMessageActions(msgEl, rawText, isLatest = false) {
   bar.innerHTML =
     `<button type="button" class="msg-action act-copy">Copy</button>` +
     `<button type="button" class="msg-action act-speak">Read</button>` +
+    (isUltra ? `<button type="button" class="msg-action act-md">Export .md</button>` : "") +
     (isLatest ? `<button type="button" class="msg-action act-regen">Retry</button>` : "");
   bar.querySelector(".act-copy").onclick = (e) => {
     navigator.clipboard.writeText(rawText).catch(() => {});
@@ -1191,6 +1420,19 @@ function attachMessageActions(msgEl, rawText, isLatest = false) {
     setTimeout(() => (e.target.textContent = "Copy"), 1400);
   };
   bar.querySelector(".act-speak").onclick = (e) => speakText(rawText, e.target);
+  const mdBtn = bar.querySelector(".act-md");
+  if (mdBtn) {
+    mdBtn.onclick = () => {
+      const blob = new Blob([rawText], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ultra-reply.md";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("Exported Markdown");
+    };
+  }
   const regen = bar.querySelector(".act-regen");
   if (regen) regen.onclick = () => regenerateLast();
   content.appendChild(bar);
@@ -1203,7 +1445,8 @@ function refreshRegenButtons() {
   const chat = current();
   const lastMsg = chat?.messages?.[chat.messages.length - 1];
   if (lastEl && lastMsg && lastMsg.role === "assistant" && lastMsg.text) {
-    attachMessageActions(lastEl, lastMsg.text, true);
+    const isUltra = Boolean(MODELS[lastMsg.model]?.ultra);
+    attachMessageActions(lastEl, lastMsg.text, true, isUltra);
   }
 }
 
@@ -1213,6 +1456,7 @@ function addMessage(role, text, images = [], modelName, isLatest = false) {
   el.className = `msg ${role}`;
   const activeModel = modelName || activeModelName || MODE_UI[currentMode].defaultModel;
   const isCarl = activeModel.startsWith("CarlGPT");
+  const isUltra = Boolean(MODELS[activeModel]?.ultra);
   const u = activeUser();
   const userLabel = u && u.name ? u.name : "You";
   const avatarHTML =
@@ -1224,7 +1468,7 @@ function addMessage(role, text, images = [], modelName, isLatest = false) {
   const label =
     role === "user"
       ? escapeHTML(userLabel)
-      : `${isCarl ? "CarlGPT" : "JaceGPT"} <span class="model-badge">${escapeHTML(activeModel)}</span>`;
+      : `${isCarl ? "CarlGPT" : "JaceGPT"} <span class="model-badge${isUltra ? " ultra" : ""}">${escapeHTML(activeModel)}</span>`;
   el.innerHTML =
     `<div class="avatar">${avatarHTML}</div>` +
     `<div class="content" style="flex:1;min-width:0"><div class="name">${label}</div><div class="body"></div></div>`;
@@ -1254,7 +1498,7 @@ function addMessage(role, text, images = [], modelName, isLatest = false) {
     }
   } else {
     body.innerHTML = text ? renderMarkdown(text) : '<div class="typing"><span></span><span></span><span></span></div>';
-    if (text) attachMessageActions(el, text, isLatest);
+    if (text) attachMessageActions(el, text, isLatest, isUltra);
   }
   messagesEl.appendChild(el);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1429,9 +1673,13 @@ async function send(text) {
       customInstructions: mergedCustom,
       replyLength: settings.replyLength || "balanced",
       temperature: Number(settings.temperature ?? 1.0),
+      deepThink: Boolean(modelCfg.ultra && settings.ultraDeepThink),
+      hdImages: Boolean(modelCfg.ultra && settings.ultraHdImages),
+      imageStyle: settings.ultraImageStyle || "auto",
     };
     if (window.JACEGBT_API === "DIRECT_GEMINI") {
-      const contents = chat.messages.slice(-40).map((m) => {
+      const historyLimit = modelCfg.ultra ? 80 : 40;
+      const contents = chat.messages.slice(-historyLimit).map((m) => {
         const parts = [];
         if (Array.isArray(m.images)) {
           for (const img of m.images) {
@@ -1445,7 +1693,7 @@ async function send(text) {
         };
       });
       const systemInstruction = {
-        parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS + buildExtraInstructions() }],
+        parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS + buildExtraInstructions(modelCfg) }],
       };
       const generationConfig = { temperature: aiSettings.temperature };
       const callGemini = (mName) =>
@@ -1600,6 +1848,7 @@ if (modelSelect) {
       localStorage.setItem(MODEL_KEY, activeModelName);
     } catch {}
     updateSpecialtyBadge();
+    syncUltraBar();
   });
 }
 
@@ -1963,14 +2212,40 @@ if (exitDevBtn) {
   });
 }
 
-if (ultraBtn) ultraBtn.addEventListener("click", () => openUltraModal());
-if (tokenBadgeEl) tokenBadgeEl.addEventListener("click", () => openUltraModal());
+if (ultraDeepThinkBtn) {
+  ultraDeepThinkBtn.addEventListener("click", () => {
+    settings.ultraDeepThink = !settings.ultraDeepThink;
+    saveSettings();
+    showToast(settings.ultraDeepThink ? "Deep Think enabled" : "Deep Think off");
+  });
+}
+if (ultraHdBtn) {
+  ultraHdBtn.addEventListener("click", () => {
+    settings.ultraHdImages = !settings.ultraHdImages;
+    saveSettings();
+    showToast(settings.ultraHdImages ? "HD Pics enabled (1024×768)" : "HD Pics off");
+  });
+}
+if (ultraStyleSelect) {
+  ultraStyleSelect.addEventListener("change", () => {
+    settings.ultraImageStyle = ultraStyleSelect.value || "auto";
+    saveSettings();
+  });
+}
+
+if (ultraBtn) ultraBtn.addEventListener("click", () => openUltraModal(null, "overview"));
+if (tokenBadgeEl) tokenBadgeEl.addEventListener("click", () => openUltraModal(null, "vault"));
 if (closeUltraModalBtn) closeUltraModalBtn.addEventListener("click", closeUltraModal);
 if (ultraModal) {
   ultraModal.addEventListener("click", (e) => {
     if (e.target === ultraModal) closeUltraModal();
   });
 }
+ultraTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setUltraTab(btn.dataset.ultraTab));
+});
+if (claimDailyBtn) claimDailyBtn.addEventListener("click", claimDailyToken);
+
 if (redeemForm) {
   redeemForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -2007,7 +2282,20 @@ if (settingsModal) {
     if (e.target === settingsModal) closeSettingsModal();
   });
 }
-if (setThemeEl) setThemeEl.addEventListener("change", () => { settings.theme = setThemeEl.value; saveSettings(); });
+if (setThemeEl) {
+  setThemeEl.addEventListener("change", () => {
+    const picked = setThemeEl.value;
+    if (ULTRA_THEMES.has(picked) && !canUseUltra()) {
+      setThemeEl.value = settings.theme;
+      closeSettingsModal();
+      openUltraModal(null, "vault");
+      showToast("Ultra theme requires Ultra or a token");
+      return;
+    }
+    settings.theme = picked;
+    saveSettings();
+  });
+}
 if (setFontSizeEl) setFontSizeEl.addEventListener("change", () => { settings.fontSize = setFontSizeEl.value; saveSettings(); });
 if (setCompactEl) setCompactEl.addEventListener("change", () => { settings.compact = setCompactEl.checked; saveSettings(); });
 if (setReduceMotionEl) setReduceMotionEl.addEventListener("change", () => { settings.reduceMotion = setReduceMotionEl.checked; saveSettings(); });
