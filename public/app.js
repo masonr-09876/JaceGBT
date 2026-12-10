@@ -1217,10 +1217,11 @@ function buildCommandItems() {
     });
   }
 
-  // Models (filtered by Carl access)
+  // Models (filtered by Carl and Dev access)
   const canCarl = hasCarlAccess();
   for (const [name, cfg] of Object.entries(MODELS)) {
     if (cfg.mode === "carl" && !canCarl) continue;
+    if (cfg.devOnly && !devMode) continue;
     items.push({
       group: cfg.voice ? "AI Voice · Dev" : cfg.devOnly ? "Dev Models" : cfg.ultra ? "Ultra Models" : "Standard Models",
       label: name,
@@ -1961,7 +1962,9 @@ function renderUltraModels() {
   ultraModelListEl.innerHTML = "";
   const canCarl = hasCarlAccess();
   const ultraOk = canUseUltra();
-  const entries = Object.entries(MODELS).filter(([, cfg]) => cfg.ultra && (cfg.mode === "jace" || canCarl));
+  const entries = Object.entries(MODELS).filter(
+    ([, cfg]) => cfg.ultra && (cfg.mode === "jace" || canCarl) && (!cfg.devOnly || devMode)
+  );
   for (const [name, cfg] of entries) {
     const isAct = name === activeModelName;
     const needsDev = Boolean(cfg.devOnly && !devMode);
@@ -2428,7 +2431,7 @@ function updateSpecialtyBadge() {
 
 function populateModelSelect() {
   if (!modelSelect) return;
-  const entries = getModeModels(currentMode);
+  const entries = getModeModels(currentMode).filter(([, cfg]) => !cfg.devOnly || devMode);
   const unlimited = hasUnlimitedUltra();
   const ultraOk = canUseUltra();
   const voiceRem = getVoiceSessionEnd() - Date.now();
