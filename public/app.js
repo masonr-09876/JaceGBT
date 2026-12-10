@@ -54,6 +54,7 @@ const devCodesListEl = $("#devCodesList");
 const devCopyLogsBtn = $("#devCopyLogsBtn");
 const devClearLogsBtn = $("#devClearLogsBtn");
 const devLogListEl = $("#devLogList");
+const devToggleCarlBtn = $("#devToggleCarlBtn");
 const devPlus10Btn = $("#devPlus10Btn");
 const devPlus100Btn = $("#devPlus100Btn");
 const devResetDailyBtn = $("#devResetDailyBtn");
@@ -1186,6 +1187,17 @@ function buildCommandItems() {
   if (devMode) {
     items.push({ group: "Dev", label: "Open Dev Console", sub: "Ctrl+Shift+D", run: () => openDevModal("inspector") });
     items.push({ group: "Dev", label: "Manage Dev Users", sub: "Dev", run: () => openUserModal("directory") });
+    if (!hasCarlAccess()) {
+      items.push({
+        group: "Dev",
+        label: "Show CarlGPT",
+        sub: "Mode",
+        run: () => {
+          showCarlGPT(true);
+          showToast("CarlGPT shown");
+        },
+      });
+    }
     items.push({
       group: "Dev",
       label: devHudEnabled ? "Hide Dev HUD" : "Show Dev HUD",
@@ -1792,8 +1804,23 @@ function handleDevSlashCommand(rawText) {
     autosize();
     return true;
   }
+  if (cmd === "/carl") {
+    const sub = arg.toLowerCase();
+    if (sub === "off" || sub === "hide" || sub === "close" || (!sub && hasCarlAccess())) {
+      hideCarlGPT();
+      addSystemNotice("CarlGPT hidden. Use /carl or Dev Mode to show it again.");
+    } else {
+      showCarlGPT(true);
+      addSystemNotice("CarlGPT shown. Click ✕ on the switcher or run /carl off to hide it.");
+      showToast("CarlGPT shown");
+    }
+    devLog("DEV", `Slash command ${rawText}`, `carl=${hasCarlAccess()}`);
+    input.value = "";
+    autosize();
+    return true;
+  }
   if (cmd === "/help") {
-    addSystemNotice("Dev slash commands: /dev (open console), /tokens +10 (edit balance), /model <name> (switch model), /clear (new chat), /help (show commands).");
+    addSystemNotice("Dev slash commands: /dev (open console), /carl [on|off] (show/hide CarlGPT), /tokens +10 (edit balance), /model <name> (switch model), /clear (new chat), /help (show commands).");
     input.value = "";
     autosize();
     return true;
@@ -2427,6 +2454,7 @@ function syncAccessUI() {
   if (devPanelEl) devPanelEl.hidden = !devMode;
   if (devUltraToggle) devUltraToggle.checked = devUltra;
   if (devCarlToggle) devCarlToggle.checked = hasCarlAccess();
+  if (devToggleCarlBtn) devToggleCarlBtn.textContent = hasCarlAccess() ? "Hide CarlGPT" : "Show CarlGPT";
   if (devHudToggle) devHudToggle.checked = devHudEnabled;
   if (modeSwitchEl) modeSwitchEl.hidden = !hasCarlAccess();
   if (!hasCarlAccess() && currentMode === "carl") {
@@ -3127,12 +3155,12 @@ function handleSecretCode(rawText) {
     } catch {}
     ensureUsers();
     syncUserToState();
-    syncAccessUI();
+    showCarlGPT(false);
     populateModelSelect();
     renderHistory();
     input.value = "";
     autosize();
-    addSystemNotice("Dev Mode unlocked. Users & Profiles, Dev Console (Ctrl+Shift+D), and unlimited Ultra models are enabled.");
+    addSystemNotice("Dev Mode unlocked. CarlGPT, Users & Profiles, Dev Console (Ctrl+Shift+D), and unlimited Ultra models are enabled. Click ✕ on the switcher anytime to hide CarlGPT.");
     showToast("Dev Mode unlocked");
     devLog("DEV", "Dev Mode unlocked");
     return true;
@@ -3958,6 +3986,17 @@ if (devClearLogsBtn) {
   });
 }
 
+if (devToggleCarlBtn) {
+  devToggleCarlBtn.addEventListener("click", () => {
+    if (hasCarlAccess()) {
+      hideCarlGPT();
+    } else {
+      showCarlGPT(true);
+      showToast("CarlGPT shown");
+    }
+    devLog("DEV", "Toggled CarlGPT", `carl=${hasCarlAccess()}`);
+  });
+}
 if (devPlus10Btn) {
   devPlus10Btn.addEventListener("click", () => {
     tokens = Math.min(9999, tokens + 10);
@@ -4052,10 +4091,12 @@ if (exitDevBtn) {
     const u = activeUser();
     syncStateToUser();
     devMode = false;
+    carlUnlocked = false;
     closeUserModal();
     closeDevModal();
     try {
       localStorage.removeItem(DEV_KEY);
+      localStorage.removeItem(CARL_KEY);
     } catch {}
     if (!u || !u.email) {
       activeUserId = "";
