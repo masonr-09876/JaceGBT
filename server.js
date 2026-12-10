@@ -303,6 +303,23 @@ async function handleChat(req, res) {
   res.end();
 }
 
+const LIKES_FILE = path.join(__dirname, "likes.json");
+function readLikesCount() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(LIKES_FILE, "utf8"));
+    return Math.max(0, parseInt(raw?.count, 10) || 0);
+  } catch {
+    return 0;
+  }
+}
+function writeLikesCount(count) {
+  const safe = Math.max(0, parseInt(count, 10) || 0);
+  try {
+    fs.writeFileSync(LIKES_FILE, JSON.stringify({ count: safe, updatedAt: Date.now() }, null, 2));
+  } catch {}
+  return safe;
+}
+
 http
   .createServer((req, res) => {
     if (req.method === "POST" && req.url === "/api/chat") {
@@ -310,6 +327,25 @@ http
         console.error(e);
         if (!res.headersSent) res.writeHead(500);
         res.end();
+      });
+    } else if (req.url === "/api/likes" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ count: readLikesCount() }));
+    } else if (req.url === "/api/likes" && req.method === "POST") {
+      let raw = "";
+      req.on("data", (c) => {
+        raw += c;
+        if (raw.length > 4096) req.destroy();
+      });
+      req.on("end", () => {
+        let delta = 1;
+        try {
+          const parsed = JSON.parse(raw || "{}");
+          delta = parsed.delta === -1 ? -1 : 1;
+        } catch {}
+        const next = writeLikesCount(readLikesCount() + delta);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ count: next }));
       });
     } else if (req.method === "GET") {
       serveStatic(req, res);

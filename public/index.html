@@ -104,6 +104,23 @@
         </div>
         <span id="ultraSub" class="ultra-sub">0 tokens · 1 token per Ultra message</span>
       </button>
+
+      <div class="like-meter-card" id="likeMeterCard">
+        <div class="like-meter-top">
+          <button type="button" id="siteLikeBtn" class="like-btn" aria-pressed="false" title="Like JaceGPT">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <span id="siteLikeLabel">Like site</span>
+          </button>
+          <span id="siteLikeCount" class="like-count">0 likes</span>
+        </div>
+        <div class="like-bar-track" aria-hidden="true">
+          <div id="siteLikeFill" class="like-bar-fill" style="width: 0%"></div>
+        </div>
+        <div class="like-meter-foot">
+          <span id="siteLikeGoal">Goal: 10 likes</span>
+          <span id="siteLikePct">0%</span>
+        </div>
+      </div>
     </div>
   </aside>
 
