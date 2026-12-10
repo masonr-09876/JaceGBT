@@ -1044,22 +1044,27 @@ function setAuthFeedback(msg, isErr = false) {
   authFeedbackEl.classList.toggle("err", isErr);
 }
 
+function needsProfile() {
+  return !isSignedIn();
+}
+
 function setAuthTab(tab) {
   authTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.authTab === tab));
   if (signupForm) signupForm.hidden = tab !== "signup";
   if (loginForm) loginForm.hidden = tab !== "login";
-  if (authModalTitleEl) authModalTitleEl.textContent = tab === "signup" ? "Create an account" : "Welcome back";
+  if (authModalTitleEl) authModalTitleEl.textContent = tab === "signup" ? "Create a profile" : "Welcome back";
   if (authModalDescEl) {
     authModalDescEl.textContent =
       tab === "signup"
-        ? "Sign up with your email to save your profile, chats, and tokens."
-        : "Log in with your email and password.";
+        ? "A profile is required to use JaceGPT. Sign up with your email to save your chats and tokens."
+        : "Log in with your email and password to continue.";
   }
   setAuthFeedback("");
 }
 
 function openAuthModal(tab = "signup") {
   if (!authModal) return;
+  if (closeAuthModalBtn) closeAuthModalBtn.hidden = needsProfile();
   setAuthTab(tab);
   authModal.hidden = false;
   setTimeout(() => {
@@ -1067,7 +1072,11 @@ function openAuthModal(tab = "signup") {
     else if (tab === "login" && loginEmailEl) loginEmailEl.focus();
   }, 40);
 }
-function closeAuthModal() {
+function closeAuthModal(force = false) {
+  if (force !== true && needsProfile()) {
+    showToast("Create a profile or log in to continue");
+    return;
+  }
   if (authModal) authModal.hidden = true;
 }
 
@@ -1075,17 +1084,21 @@ function signOut() {
   syncStateToUser();
   activeUserId = "";
   devMode = false;
+  carlUnlocked = false;
   try {
     localStorage.removeItem(DEV_KEY);
+    localStorage.removeItem(CARL_KEY);
     localStorage.removeItem(ACTIVE_USER_KEY);
   } catch {}
   loadGuestState();
   closeUserModal();
   closeDevModal();
+  closeVoiceModal();
   syncAccessUI();
   setMode(hasCarlAccess() ? currentMode : "jace");
   newChat();
   showToast("Signed out");
+  openAuthModal("login");
 }
 
 function switchUser(id) {
@@ -3301,6 +3314,11 @@ function handleSecretCode(rawText) {
 async function send(text, opts = {}) {
   text = (text || "").trim();
   if ((!text && pendingImages.length === 0) || busy) return { ok: false };
+  if (needsProfile()) {
+    openAuthModal("signup");
+    showToast("Create a profile or log in to chat");
+    return { ok: false };
+  }
 
   // Check Dev slash commands and secret unlock / token codes before calling AI
   if (!opts.fromVoice && pendingImages.length === 0 && handleDevSlashCommand(text)) return { ok: false };
@@ -4703,18 +4721,123 @@ async function castSiteVote(kind) {
 if (siteLikeBtn) siteLikeBtn.addEventListener("click", () => castSiteVote("like"));
 if (siteDislikeBtn) siteDislikeBtn.addEventListener("click", () => castSiteVote("dislike"));
 
+// ---------- Live Online Counter ----------
+const ONLINE_TABS_KEY = "jacegbt_online_tabs_v1";
+const onlineCountTextEl = $("#onlineCountText");
+const onlinePillEl = $("#onlinePill");
+const presenceTabId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+let serverOnlineCount = null;
+
+function renderOnlineCount(count) {
+  const n = Math.max(1, parseInt(count, 10) || 1);
+  if (onlineCountTextEl) onlineCountTextEl.textContent = `${n.toLocaleString()} online`;
+  if (onlinePillEl) onlinePillEl.title = `${n.toLocaleString()} ${n === 1 ? "person" : "people"} currently online`;
+}
+
+function readLocalTabs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ONLINE_TABS_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function updateLocalPresence(leave = false) {
+  const now = Date.now();
+  const tabs = readLocalTabs();
+  for (const [k, ts] of Object.entries(tabs)) {
+    if (now - Number(ts) > 15000) delete tabs[k];
+  }
+  if (leave) delete tabs[presenceTabId];
+  else tabs[presenceTabId] = now;
+  try {
+    localStorage.setItem(ONLINE_TABS_KEY, JSON.stringify(tabs));
+  } catch {}
+  const localCount = Math.max(1, Object.keys(tabs).length);
+  renderOnlineCount(serverOnlineCount != null ? Math.max(serverOnlineCount, localCount) : localCount);
+}
+
+async function pingServerPresence(leave = false) {
+  if (window.JACEGBT_API === "DIRECT_GEMINI") return;
+  const payload = JSON.stringify({ id: presenceTabId, leave });
+  if (leave && navigator.sendBeacon) {
+    try {
+      navigator.sendBeacon("/api/presence", new Blob([payload], { type: "application/json" }));
+    } catch {}
+    return;
+  }
+  try {
+    const r = await fetch("/api/presence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+    });
+    if (!r.ok) return;
+    const data = await r.json();
+    if (typeof data?.online === "number") {
+      serverOnlineCount = Math.max(1, Math.floor(data.online));
+      updateLocalPresence(false);
+    }
+  } catch {}
+}
+
+let presenceChannel = null;
+try {
+  if (typeof BroadcastChannel !== "undefined") {
+    presenceChannel = new BroadcastChannel("jacegbt_presence_v1");
+    presenceChannel.onmessage = () => updateLocalPresence(false);
+  }
+} catch {}
+
+window.addEventListener("storage", (e) => {
+  if (e.key === ONLINE_TABS_KEY) updateLocalPresence(false);
+});
+window.addEventListener("pagehide", () => {
+  updateLocalPresence(true);
+  if (presenceChannel) {
+    try {
+      presenceChannel.postMessage({ type: "leave", id: presenceTabId });
+    } catch {}
+  }
+  pingServerPresence(true);
+});
+
+function startOnlinePresence() {
+  updateLocalPresence(false);
+  if (presenceChannel) {
+    try {
+      presenceChannel.postMessage({ type: "join", id: presenceTabId });
+    } catch {}
+  }
+  pingServerPresence(false);
+  setInterval(() => {
+    updateLocalPresence(false);
+    pingServerPresence(false);
+  }, 6000);
+}
+
 if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 applySettings();
 syncAccessUI();
 renderSiteLikes();
 syncSiteLikesFromServer();
+startOnlinePresence();
 newChat();
 setMode(currentMode);
 
+let openedSharedProfile = false;
 try {
   const sharedParam = new URLSearchParams(location.search).get("profile");
   if (sharedParam) {
     const shared = decodePublicProfileParam(sharedParam);
-    if (shared) openPublicProfileModal(shared, true);
+    if (shared) {
+      openPublicProfileModal(shared, true);
+      openedSharedProfile = true;
+    }
   }
 } catch {}
+
+if (needsProfile() && !openedSharedProfile) {
+  openAuthModal("signup");
+}

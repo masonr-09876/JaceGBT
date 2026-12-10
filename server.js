@@ -327,6 +327,14 @@ function writeLikesData(likes, dislikes) {
   return { likes: safe.likes, dislikes: safe.dislikes };
 }
 
+const activePresence = new Map();
+function prunePresence() {
+  const cutoff = Date.now() - 30_000;
+  for (const [k, ts] of activePresence.entries()) {
+    if (ts < cutoff) activePresence.delete(k);
+  }
+}
+
 http
   .createServer((req, res) => {
     if (req.method === "POST" && req.url === "/api/chat") {
@@ -334,6 +342,25 @@ http
         console.error(e);
         if (!res.headersSent) res.writeHead(500);
         res.end();
+      });
+    } else if (req.url === "/api/presence" && (req.method === "GET" || req.method === "POST")) {
+      let raw = "";
+      req.on("data", (c) => {
+        raw += c;
+        if (raw.length > 2048) req.destroy();
+      });
+      req.on("end", () => {
+        try {
+          const parsed = JSON.parse(raw || "{}");
+          const id = typeof parsed.id === "string" ? parsed.id.slice(0, 64) : "";
+          if (id) {
+            if (parsed.leave) activePresence.delete(id);
+            else activePresence.set(id, Date.now());
+          }
+        } catch {}
+        prunePresence();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ online: Math.max(1, activePresence.size) }));
       });
     } else if (req.url === "/api/likes" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
