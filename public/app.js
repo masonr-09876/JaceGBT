@@ -17,6 +17,8 @@ const modeSwitchEl = $("#modeSwitch");
 const modeBtns = document.querySelectorAll(".mode-btn");
 const hideCarlBtn = $("#hideCarlBtn");
 const devPillEl = $("#devPill");
+const onlinePillEl = $("#onlinePill");
+const onlineCountTextEl = $("#onlineCountText");
 const devPanelEl = $("#devPanel");
 const devUltraToggle = $("#devUltraToggle");
 const devCarlToggle = $("#devCarlToggle");
@@ -2521,6 +2523,7 @@ function populateModelSelect() {
 
 function syncAccessUI() {
   if (devPillEl) devPillEl.hidden = !devMode;
+  if (onlinePillEl) onlinePillEl.hidden = !devMode;
   if (devPanelEl) devPanelEl.hidden = !devMode;
   if (devUltraToggle) devUltraToggle.checked = devUltra;
   if (devCarlToggle) devCarlToggle.checked = hasCarlAccess();
@@ -4723,8 +4726,6 @@ if (siteDislikeBtn) siteDislikeBtn.addEventListener("click", () => castSiteVote(
 
 // ---------- Live Online Counter ----------
 const ONLINE_TABS_KEY = "jacegbt_online_tabs_v1";
-const onlineCountTextEl = $("#onlineCountText");
-const onlinePillEl = $("#onlinePill");
 const presenceTabId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 let serverOnlineCount = null;
 
