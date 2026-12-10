@@ -1588,12 +1588,12 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 .dev-panel-body { display: flex; flex-direction: column; gap: 7px; }
 
 .sidebar-dock {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   gap: 5px;
   flex-shrink: 0;
 }
 .dock-btn {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;

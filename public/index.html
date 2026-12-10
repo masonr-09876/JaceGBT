@@ -77,6 +77,7 @@
             <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset</button>
             <button type="button" id="devUsersBtn" class="dev-mini-btn">Users</button>
             <button type="button" id="devConsoleBtn" class="dev-mini-btn">Console</button>
+            <button type="button" id="devVoiceBtn" class="dev-mini-btn">AI Voice</button>
           </div>
         </div>
       </div>
@@ -86,7 +87,7 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Profiles</span>
         </button>
-        <button type="button" id="sidebarVoiceBtn" class="dock-btn" title="Live Voice Ultra (1 token = 5 mins)">
+        <button type="button" id="sidebarVoiceBtn" class="dock-btn" title="AI Voice (Dev Mode)" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
           <span>Voice</span>
         </button>
@@ -172,7 +173,7 @@
             <option value="cinematic 3D render">3D Render</option>
             <option value="detailed pixel art">Pixel Art</option>
           </select>
-          <button type="button" id="ultraVoiceBtn" class="ultra-chip" title="Open Live Voice Ultra (1 token = 5 mins, ∞ for Ultra)">Voice call</button>
+          <button type="button" id="ultraVoiceBtn" class="ultra-chip" title="Open AI Voice (Dev Mode)" hidden>Voice call</button>
           <span class="ultra-mem-note">80-msg memory</span>
         </div>
         <div id="imgPreview" class="img-preview" hidden></div>
@@ -181,7 +182,7 @@
           <button id="imgBtn" type="button" class="attach-btn" title="Attach image" aria-label="Attach image">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           </button>
-          <button id="voiceCallBtn" type="button" class="attach-btn voice-launch-btn" title="Live Voice Ultra (1 token = 5 mins · ∞ for Ultra members)" aria-label="Live Voice Ultra">
+          <button id="voiceCallBtn" type="button" class="attach-btn voice-launch-btn" title="AI Voice (Dev Mode)" aria-label="AI Voice" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
           <textarea id="input" rows="1" placeholder="Write a message..." autofocus></textarea>
@@ -686,7 +687,7 @@
 
           <section class="settings-group">
             <h3>Slash commands (Dev chat)</h3>
-            <div class="setting-hint shortcuts-hint"><code>/dev</code> console · <code>/carl</code> toggle CarlGPT · <code>/tokens +10</code> balance · <code>/model cyber</code> switch · <code>/clear</code> new chat · <code>/help</code> list</div>
+            <div class="setting-hint shortcuts-hint"><code>/dev</code> console · <code>/voice</code> AI Voice · <code>/carl</code> toggle CarlGPT · <code>/tokens +10</code> balance · <code>/model cyber</code> switch · <code>/clear</code> new chat · <code>/help</code> list</div>
           </section>
         </div>
 

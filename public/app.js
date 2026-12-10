@@ -25,6 +25,7 @@ const devAddTokenBtn = $("#devAddTokenBtn");
 const devResetTokensBtn = $("#devResetTokensBtn");
 const devUsersBtn = $("#devUsersBtn");
 const devConsoleBtn = $("#devConsoleBtn");
+const devVoiceBtn = $("#devVoiceBtn");
 const exitDevBtn = $("#exitDevBtn");
 const devHudEl = $("#devHud");
 const devHudTextEl = $("#devHudText");
@@ -306,6 +307,7 @@ const MODELS = {
     mode: "jace",
     specialty: "Full-Stack & Systems",
     ultra: true,
+    devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
       "You are JaceGPT, running on the JaceGPT.FEM Architect Ultra model — the Ultra full-stack software architect for complete apps, APIs, databases, system design, and clean production code. Talk in a bright, confident femboy style ('hiii~', ':3', '~', 'cutie') while delivering complete, modular, production-ready architectures and bug-free code. If asked what model you are, say you are JaceGPT.FEM Architect Ultra.",
@@ -314,14 +316,16 @@ const MODELS = {
     mode: "jace",
     specialty: "Photos & Visual Breakdown",
     ultra: true,
+    devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
       "You are JaceGPT, running on the JaceGPT.FEM Vision Ultra model — the Ultra visual & multimodal specialist for analyzing uploaded photos, screenshots, UI designs, diagrams, and handwritten math, plus directing high-resolution generated artwork. Talk in a sweet, observant femboy style ('ooh~', ':3', '~', 'sweetie') while breaking down every visual detail accurately. If asked what model you are, say you are JaceGPT.FEM Vision Ultra.",
   },
   "JaceGPT.FEM Voice Ultra": {
     mode: "jace",
-    specialty: "Live Voice Call · 1 tok / 5m",
+    specialty: "Live Voice Call · Dev",
     ultra: true,
+    devOnly: true,
     voice: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
@@ -373,6 +377,7 @@ const MODELS = {
     mode: "carl",
     specialty: "Scaling & Strategy",
     ultra: true,
+    devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
       "You are CarlGPT, running on the CarlGPT.Empire Ultra model — the Ultra executive strategist for scaling brands, viral marketing, pitch decks, budgets, and long-term business playbooks. Speak in sharp boss street slang ('real talk fam', 'lock in', 'no cap', 'big moves', 'OG') while mapping out concrete numbers, milestones, and execution plans. If asked what model you are, say you are CarlGPT.Empire Ultra.",
@@ -381,14 +386,16 @@ const MODELS = {
     mode: "carl",
     specialty: "Heavy Code & Security",
     ultra: true,
+    devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
       "You are CarlGPT, running on the CarlGPT.Cyber Ultra model — the Ultra heavy engineering and defensive security specialist for full-stack apps, automation scripts, debugging, and defensive code audits. Speak in heavy street slang ('yo fam', 'locked down', 'no cap', 'deadass', 'bet') while giving clean, secure, well-engineered code and fixes. If asked what model you are, say you are CarlGPT.Cyber Ultra.",
   },
   "CarlGPT.OG Voice Ultra": {
     mode: "carl",
-    specialty: "Live Voice Call · 1 tok / 5m",
+    specialty: "Live Voice Call · Dev",
     ultra: true,
+    devOnly: true,
     voice: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
@@ -1166,7 +1173,6 @@ let cmdSel = 0;
 function buildCommandItems() {
   const items = [];
   items.push({ group: "Actions", label: "New chat", sub: "Ctrl+K", run: () => newChat() });
-  items.push({ group: "Actions", label: "Start Live Voice Ultra call", sub: "1 tok / 5m", run: () => openVoiceModal(false) });
   items.push({ group: "Actions", label: "Open Ultra Hub & Token Vault", sub: "Ultra", run: () => openUltraModal(null, "overview") });
   items.push({ group: "Actions", label: "Browse Public Profiles", sub: "Profiles", run: () => openUserModal("directory") });
   items.push({ group: "Actions", label: "Open Settings", sub: "Ctrl+,", run: () => openSettingsModal("appearance") });
@@ -1185,6 +1191,7 @@ function buildCommandItems() {
     });
   }
   if (devMode) {
+    items.push({ group: "Dev", label: "Start AI Voice call", sub: "Dev Voice", run: () => openVoiceModal(false) });
     items.push({ group: "Dev", label: "Open Dev Console", sub: "Ctrl+Shift+D", run: () => openDevModal("inspector") });
     items.push({ group: "Dev", label: "Manage Dev Users", sub: "Dev", run: () => openUserModal("directory") });
     if (!hasCarlAccess()) {
@@ -1215,10 +1222,14 @@ function buildCommandItems() {
   for (const [name, cfg] of Object.entries(MODELS)) {
     if (cfg.mode === "carl" && !canCarl) continue;
     items.push({
-      group: cfg.voice ? "Voice Models" : cfg.ultra ? "Ultra Models" : "Standard Models",
+      group: cfg.voice ? "AI Voice · Dev" : cfg.devOnly ? "Dev Models" : cfg.ultra ? "Ultra Models" : "Standard Models",
       label: name,
-      sub: cfg.specialty,
+      sub: cfg.devOnly && !devMode ? "Dev required" : cfg.specialty,
       run: () => {
+        if (cfg.devOnly && !devMode) {
+          showToast(`${name} requires Dev Mode`);
+          return;
+        }
         if (cfg.ultra && !canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
           openUltraModal(name, "vault");
           return;
@@ -1804,6 +1815,12 @@ function handleDevSlashCommand(rawText) {
     autosize();
     return true;
   }
+  if (cmd === "/voice") {
+    openVoiceModal(false);
+    input.value = "";
+    autosize();
+    return true;
+  }
   if (cmd === "/carl") {
     const sub = arg.toLowerCase();
     if (sub === "off" || sub === "hide" || sub === "close" || (!sub && hasCarlAccess())) {
@@ -1820,7 +1837,7 @@ function handleDevSlashCommand(rawText) {
     return true;
   }
   if (cmd === "/help") {
-    addSystemNotice("Dev slash commands: /dev (open console), /carl [on|off] (show/hide CarlGPT), /tokens +10 (edit balance), /model <name> (switch model), /clear (new chat), /help (show commands).");
+    addSystemNotice("Dev slash commands: /dev (open console), /voice (open AI Voice), /carl [on|off] (show/hide CarlGPT), /tokens +10 (edit balance), /model <name> (switch model), /clear (new chat), /help (show commands).");
     input.value = "";
     autosize();
     return true;
@@ -1947,19 +1964,26 @@ function renderUltraModels() {
   const entries = Object.entries(MODELS).filter(([, cfg]) => cfg.ultra && (cfg.mode === "jace" || canCarl));
   for (const [name, cfg] of entries) {
     const isAct = name === activeModelName;
+    const needsDev = Boolean(cfg.devOnly && !devMode);
     const card = document.createElement("div");
     card.className = "ultra-model-card" + (isAct ? " active" : "");
     const modeTag = cfg.mode === "carl" ? "CarlGPT" : "JaceGPT";
+    const devBadge = cfg.devOnly ? `<span class="wip-tag">DEV</span>` : "";
+    const btnText = isAct ? "Active" : needsDev ? "Dev only" : ultraOk ? "Use" : "Need token";
     card.innerHTML =
       `<div class="ultra-model-meta">` +
-        `<div class="ultra-model-name"><span></span><span class="wip-tag">${modeTag}</span></div>` +
+        `<div class="ultra-model-name"><span></span><span class="wip-tag">${modeTag}</span>${devBadge}</div>` +
         `<div class="ultra-model-spec"></div>` +
       `</div>` +
-      `<button type="button" class="${isAct ? "data-btn" : "primary-sm-btn"}">${isAct ? "Active" : ultraOk ? "Use" : "Need token"}</button>`;
+      `<button type="button" class="${isAct || needsDev ? "data-btn" : "primary-sm-btn"}">${btnText}</button>`;
     card.querySelector(".ultra-model-name span").textContent = name;
     card.querySelector(".ultra-model-spec").textContent = cfg.specialty;
     const btn = card.querySelector("button");
     btn.onclick = () => {
+      if (needsDev) {
+        showToast(`${name} requires Dev Mode`);
+        return;
+      }
       if (!canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
         setUltraTab("vault");
         showToast("Claim your daily token or redeem a code");
@@ -2228,6 +2252,10 @@ function startVoiceTimerLoop() {
 
 function openVoiceModal(autoStartMic = false) {
   if (!voiceModal) return;
+  if (!devMode) {
+    showToast("AI Voice requires Dev Mode");
+    return;
+  }
   const vModel = getVoiceModelForMode();
   if (!hasActiveVoiceSession() && tokens < 1) {
     openUltraModal(vModel, "vault");
@@ -2383,10 +2411,12 @@ function updateSpecialtyBadge() {
   if (cfg.voice) {
     const rem = getVoiceSessionEnd() - Date.now();
     el.textContent = hasUnlimitedUltra()
-      ? `${activeModelName} · Live Voice Call · ∞ Ultra unlimited`
+      ? `${activeModelName} · AI Voice (Dev) · ∞ unlimited`
       : rem > 0
-        ? `${activeModelName} · Live Voice active (${formatVoiceTime(rem)} left)`
-        : `${activeModelName} · Live Voice · 1 token = 5 mins (${formatTokens(tokens).toLowerCase()} left)`;
+        ? `${activeModelName} · AI Voice active (${formatVoiceTime(rem)} left)`
+        : `${activeModelName} · AI Voice (Dev) · 1 token = 5 mins (${formatTokens(tokens).toLowerCase()} left)`;
+  } else if (cfg.devOnly) {
+    el.textContent = `${activeModelName} · ${cfg.specialty} · Dev`;
   } else if (cfg.ultra) {
     el.textContent = hasUnlimitedUltra()
       ? `${activeModelName} · ${cfg.specialty} · Ultra unlimited`
@@ -2405,9 +2435,10 @@ function populateModelSelect() {
   modelSelect.innerHTML = "";
 
   const groups = [
-    { label: "Standard", list: entries.filter(([, cfg]) => !cfg.ultra) },
-    { label: "Ultra", list: entries.filter(([, cfg]) => cfg.ultra && !cfg.voice) },
-    { label: "Live Voice · Ultra", list: entries.filter(([, cfg]) => cfg.voice) },
+    { label: "Standard", list: entries.filter(([, cfg]) => !cfg.ultra && !cfg.devOnly) },
+    { label: "Ultra", list: entries.filter(([, cfg]) => cfg.ultra && !cfg.voice && !cfg.devOnly) },
+    { label: "Dev Only", list: entries.filter(([, cfg]) => cfg.devOnly && !cfg.voice) },
+    { label: "AI Voice · Dev", list: entries.filter(([, cfg]) => cfg.voice) },
   ];
 
   for (const g of groups) {
@@ -2417,8 +2448,13 @@ function populateModelSelect() {
     for (const [name, cfg] of g.list) {
       const opt = document.createElement("option");
       opt.value = name;
-      if (cfg.voice) {
-        const badge = unlimited ? "∞ Ultra" : voiceRem > 0 ? `${formatVoiceTime(voiceRem)} left` : tokens > 0 ? "1 tok / 5m" : "Locked";
+      if (cfg.devOnly && !devMode) {
+        opt.textContent = `${name} (Dev required)`;
+      } else if (cfg.voice) {
+        const badge = unlimited ? "∞ Dev" : voiceRem > 0 ? `${formatVoiceTime(voiceRem)} left` : tokens > 0 ? "1 tok / 5m" : "Locked";
+        opt.textContent = `${name} (${badge})`;
+      } else if (cfg.devOnly) {
+        const badge = unlimited ? "Dev" : tokens > 0 ? "Dev · 1 tok" : "Locked";
         opt.textContent = `${name} (${badge})`;
       } else if (cfg.ultra) {
         const badge = unlimited ? "Ultra" : tokens > 0 ? "1 token" : "Locked";
@@ -2435,6 +2471,7 @@ function populateModelSelect() {
   if (
     !currentCfg ||
     currentCfg.mode !== currentMode ||
+    (currentCfg.devOnly && !devMode) ||
     (currentCfg.ultra && !ultraOk && !(currentCfg.voice && voiceRem > 0))
   ) {
     activeModelName = MODE_UI[currentMode].defaultModel;
@@ -2456,6 +2493,9 @@ function syncAccessUI() {
   if (devCarlToggle) devCarlToggle.checked = hasCarlAccess();
   if (devToggleCarlBtn) devToggleCarlBtn.textContent = hasCarlAccess() ? "Hide CarlGPT" : "Show CarlGPT";
   if (devHudToggle) devHudToggle.checked = devHudEnabled;
+  if (sidebarVoiceBtn) sidebarVoiceBtn.hidden = !devMode;
+  if (voiceCallBtn) voiceCallBtn.hidden = !devMode;
+  if (ultraVoiceBtn) ultraVoiceBtn.hidden = !devMode;
   if (modeSwitchEl) modeSwitchEl.hidden = !hasCarlAccess();
   if (!hasCarlAccess() && currentMode === "carl") {
     currentMode = "jace";
@@ -3210,6 +3250,10 @@ async function send(text, opts = {}) {
   let spentToken = false;
   let voiceSessionCharge = opts.voiceSessionStarted || null;
 
+  if (modelCfg.devOnly && !devMode) {
+    showToast(`${chosenModel} requires Dev Mode`);
+    return { ok: false };
+  }
   if (modelCfg.voice) {
     if (!hasActiveVoiceSession()) {
       const sess = startOrExtendVoiceSession(false);
@@ -3472,6 +3516,11 @@ if (modelSelect) {
   modelSelect.addEventListener("change", () => {
     const picked = modelSelect.value;
     const cfg = MODELS[picked];
+    if (cfg && cfg.devOnly && !devMode) {
+      modelSelect.value = activeModelName;
+      showToast(`${picked} requires Dev Mode`);
+      return;
+    }
     if (cfg && cfg.ultra && !canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
       modelSelect.value = activeModelName;
       openUltraModal(picked);
@@ -4094,6 +4143,7 @@ if (exitDevBtn) {
     carlUnlocked = false;
     closeUserModal();
     closeDevModal();
+    closeVoiceModal();
     try {
       localStorage.removeItem(DEV_KEY);
       localStorage.removeItem(CARL_KEY);
@@ -4113,6 +4163,7 @@ if (exitDevBtn) {
   });
 }
 
+if (devVoiceBtn) devVoiceBtn.addEventListener("click", () => openVoiceModal(false));
 if (voiceCallBtn) voiceCallBtn.addEventListener("click", () => openVoiceModal(false));
 if (ultraVoiceBtn) ultraVoiceBtn.addEventListener("click", () => openVoiceModal(false));
 if (closeVoiceModalBtn) closeVoiceModalBtn.addEventListener("click", closeVoiceModal);
