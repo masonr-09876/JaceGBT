@@ -22,12 +22,21 @@ const devAddTokenBtn = $("#devAddTokenBtn");
 const devResetTokensBtn = $("#devResetTokensBtn");
 const devUsersBtn = $("#devUsersBtn");
 const exitDevBtn = $("#exitDevBtn");
+const authPromptEl = $("#authPrompt");
+const openSignupBtn = $("#openSignupBtn");
+const openLoginBtn = $("#openLoginBtn");
+const topAuthBtn = $("#topAuthBtn");
 const userCardEl = $("#userCard");
 const userCardAvatarEl = $("#userCardAvatar");
 const userCardNameEl = $("#userCardName");
 const userCardSubEl = $("#userCardSub");
+const userCardDevTagEl = $("#userCardDevTag");
 const userModal = $("#userModal");
 const closeUserModalBtn = $("#closeUserModal");
+const userModalDevBadgeEl = $("#userModalDevBadge");
+const userModalTitleEl = $("#userModalTitle");
+const userModalDescEl = $("#userModalDesc");
+const userModalTabsEl = $("#userModalTabs");
 const userTabBtns = document.querySelectorAll("[data-user-tab]");
 const userTabProfileEl = $("#userTabProfile");
 const userTabDirectoryEl = $("#userTabDirectory");
@@ -43,20 +52,39 @@ const statTokensEl = $("#statTokens");
 const statSpentEl = $("#statSpent");
 const userNameInput = $("#userNameInput");
 const userHandleInput = $("#userHandleInput");
+const userEmailInput = $("#userEmailInput");
 const userBioInput = $("#userBioInput");
 const userShareBioEl = $("#userShareBio");
+const userDevPermsSection = $("#userDevPermsSection");
 const userPlanSelect = $("#userPlanSelect");
 const userCarlCheck = $("#userCarlCheck");
 const userTokMinus = $("#userTokMinus");
 const userTokInput = $("#userTokInput");
 const userTokPlus = $("#userTokPlus");
 const userTokPlus5 = $("#userTokPlus5");
+const switchAccountBtn = $("#switchAccountBtn");
+const signOutBtn = $("#signOutBtn");
 const createUserForm = $("#createUserForm");
 const newUserNameEl = $("#newUserName");
 const newUserHandleEl = $("#newUserHandle");
+const newUserEmailEl = $("#newUserEmail");
 const newUserPlanEl = $("#newUserPlan");
 const newUserTokensEl = $("#newUserTokens");
 const userListEl = $("#userList");
+const authModal = $("#authModal");
+const closeAuthModalBtn = $("#closeAuthModal");
+const authModalTitleEl = $("#authModalTitle");
+const authModalDescEl = $("#authModalDesc");
+const authTabBtns = document.querySelectorAll("[data-auth-tab]");
+const authFeedbackEl = $("#authFeedback");
+const signupForm = $("#signupForm");
+const signupNameEl = $("#signupName");
+const signupEmailEl = $("#signupEmail");
+const signupPasswordEl = $("#signupPassword");
+const signupPassword2El = $("#signupPassword2");
+const loginForm = $("#loginForm");
+const loginEmailEl = $("#loginEmail");
+const loginPasswordEl = $("#loginPassword");
 const toastStackEl = $("#toastStack");
 const ultraBtn = $("#ultraBtn");
 const ultraSubEl = $("#ultraSub");
@@ -290,11 +318,15 @@ try {
 } catch {}
 let activeUserId = localStorage.getItem(ACTIVE_USER_KEY) || "";
 
+const AVATAR_PALETTE = ["#4a443e", "#8b4f61", "#966c33", "#3f6a58", "#465a78", "#6b4d78"];
+
 function createDefaultUser() {
   return {
     id: "u_dev",
     name: "Dev User",
     handle: "@dev",
+    email: "",
+    passwordHash: "",
     bio: "",
     avatarColor: "#4a443e",
     avatarImg: "",
@@ -310,6 +342,10 @@ function createDefaultUser() {
   };
 }
 
+function isSignedIn() {
+  return Boolean(activeUserId && users.some((u) => u.id === activeUserId));
+}
+
 function ensureUsers() {
   if (!users.length) {
     users.push(createDefaultUser());
@@ -318,57 +354,112 @@ function ensureUsers() {
   }
   if (!users.some((u) => u.id === activeUserId)) {
     activeUserId = users[0].id;
+    saveUsers();
   }
 }
 
 const activeUser = () => {
-  ensureUsers();
-  return users.find((u) => u.id === activeUserId) || users[0];
+  if (activeUserId) {
+    const found = users.find((u) => u.id === activeUserId);
+    if (found) return found;
+  }
+  if (devMode) {
+    ensureUsers();
+    return users.find((u) => u.id === activeUserId) || users[0];
+  }
+  return null;
 };
 
 function saveUsers() {
   try {
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    localStorage.setItem(ACTIVE_USER_KEY, activeUserId);
+    if (activeUserId) localStorage.setItem(ACTIVE_USER_KEY, activeUserId);
+    else localStorage.removeItem(ACTIVE_USER_KEY);
   } catch {}
 }
 
 function syncUserToState() {
-  if (!devMode) return;
   const u = activeUser();
+  if (!u) return;
   chats = Array.isArray(u.chats) ? u.chats : [];
   tokens = Math.max(0, Number(u.tokens) || 0);
   redeemedCodes = Array.isArray(u.redeemedCodes) ? u.redeemedCodes : [];
 }
 
 function syncStateToUser() {
-  if (!devMode) return;
   const u = activeUser();
+  if (!u) return;
   u.chats = chats;
   u.tokens = tokens;
   u.redeemedCodes = redeemedCodes;
   saveUsers();
 }
 
-ensureUsers();
-if (devMode) syncUserToState();
+function loadGuestState() {
+  try {
+    chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+    tokens = Math.max(0, parseInt(localStorage.getItem(TOKENS_KEY) || "0", 10) || 0);
+    redeemedCodes = JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]");
+  } catch {
+    chats = [];
+    tokens = 0;
+    redeemedCodes = [];
+  }
+}
+
+if (devMode) ensureUsers();
+if (isSignedIn()) syncUserToState();
 
 const hasCarlAccess = () => {
-  if (devMode) {
-    const u = activeUser();
-    return Boolean(u.carlAccess);
-  }
-  return carlUnlocked;
+  const u = activeUser();
+  if (devMode) return Boolean(u ? u.carlAccess : true);
+  return Boolean(carlUnlocked || (u && u.carlAccess));
 };
 const hasUnlimitedUltra = () => {
-  if (!devMode) return false;
   const u = activeUser();
-  if (u.plan === "ultra") return true;
-  if (u.plan === "dev") return devUltra;
+  if (u && u.plan === "ultra") return true;
+  if (devMode) return !u || u.plan === "dev" ? devUltra : false;
   return false;
 };
 const canUseUltra = () => hasUnlimitedUltra() || tokens > 0;
 const formatTokens = (n) => `${n} ${n === 1 ? "Token" : "Tokens"}`;
+
+function randomSalt() {
+  const arr = new Uint8Array(8);
+  if (window.crypto && crypto.getRandomValues) {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashPassword(password, salt = randomSalt()) {
+  const payload = `${salt}:${password}`;
+  if (window.crypto && crypto.subtle && typeof TextEncoder !== "undefined") {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+    const hex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${salt}:${hex}`;
+  }
+  // Fallback hash for non-secure contexts
+  let h = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    h ^= payload.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${salt}:${(h >>> 0).toString(16)}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(":")) return false;
+  const salt = stored.split(":")[0];
+  const candidate = await hashPassword(password, salt);
+  return candidate === stored;
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+}
 
 let currentMode = localStorage.getItem(MODE_KEY) === "carl" && hasCarlAccess() ? "carl" : "jace";
 let activeModelName = localStorage.getItem(MODEL_KEY) || MODE_UI[currentMode].defaultModel;
@@ -404,14 +495,18 @@ function renderAvatarInto(el, user) {
 }
 
 function renderUserCard() {
-  if (!userCardEl) return;
-  userCardEl.hidden = !devMode;
-  if (!devMode) return;
   const u = activeUser();
+  const signedIn = Boolean(u);
+  if (authPromptEl) authPromptEl.hidden = signedIn;
+  if (topAuthBtn) topAuthBtn.hidden = signedIn;
+  if (!userCardEl) return;
+  userCardEl.hidden = !signedIn;
+  if (!signedIn) return;
   renderAvatarInto(userCardAvatarEl, u);
-  if (userCardNameEl) userCardNameEl.textContent = u.name || "Dev User";
+  if (userCardNameEl) userCardNameEl.textContent = u.name || "User";
   const planLabel = u.plan === "dev" ? "Dev" : u.plan === "ultra" ? "Ultra" : "Free";
-  if (userCardSubEl) userCardSubEl.textContent = `${u.handle || "@user"} · ${planLabel}`;
+  if (userCardSubEl) userCardSubEl.textContent = u.email ? u.email : `${u.handle || "@user"} · ${planLabel}`;
+  if (userCardDevTagEl) userCardDevTagEl.hidden = !devMode;
 }
 
 function renderUserDirectory() {
@@ -432,7 +527,8 @@ function renderUserDirectory() {
       `<div class="user-row-actions"></div>`;
     renderAvatarInto(row.querySelector(".user-avatar"), u);
     row.querySelector(".user-row-name span").textContent = u.name || "User";
-    row.querySelector(".user-row-sub").textContent = `${u.handle || "@user"} · ${planLabel} · ${u.tokens || 0} tok · ${(u.chats || []).length} chats`;
+    const idLabel = u.email || u.handle || "@user";
+    row.querySelector(".user-row-sub").textContent = `${idLabel} · ${planLabel} · ${u.tokens || 0} tok · ${(u.chats || []).length} chats`;
     const acts = row.querySelector(".user-row-actions");
     if (!isAct) {
       const sw = document.createElement("button");
@@ -453,8 +549,17 @@ function renderUserDirectory() {
 }
 
 function renderUserModal() {
-  if (!devMode) return;
   const u = activeUser();
+  if (!u) return;
+  if (userModalDevBadgeEl) userModalDevBadgeEl.hidden = !devMode;
+  if (userModalTabsEl) userModalTabsEl.hidden = !devMode;
+  if (userDevPermsSection) userDevPermsSection.hidden = !devMode;
+  if (userModalTitleEl) userModalTitleEl.textContent = devMode ? "Users & Profile" : "Your Profile";
+  if (userModalDescEl) {
+    userModalDescEl.textContent = devMode
+      ? "Manage profiles, roles, avatars, and accounts while in Dev Mode."
+      : "Manage your profile, avatar, and account details.";
+  }
   renderAvatarInto(profileAvatarPreviewEl, u);
   if (avatarSwatchesEl) {
     avatarSwatchesEl.querySelectorAll(".swatch").forEach((s) => {
@@ -467,18 +572,23 @@ function renderUserModal() {
   if (statSpentEl) statSpentEl.textContent = String(u.tokensSpent || 0);
   if (userNameInput) userNameInput.value = u.name || "";
   if (userHandleInput) userHandleInput.value = u.handle || "";
+  if (userEmailInput) userEmailInput.value = u.email || "";
   if (userBioInput) userBioInput.value = u.bio || "";
   if (userShareBioEl) userShareBioEl.checked = u.shareBio !== false;
-  if (userPlanSelect) userPlanSelect.value = u.plan || "dev";
+  if (userPlanSelect) userPlanSelect.value = u.plan || "free";
   if (userCarlCheck) userCarlCheck.checked = Boolean(u.carlAccess);
   if (userTokInput) userTokInput.value = String(u.tokens || 0);
-  renderUserDirectory();
+  if (devMode) renderUserDirectory();
 }
 
 function openUserModal(tab = "profile") {
-  if (!devMode || !userModal) return;
+  if (!userModal) return;
+  if (!activeUser()) {
+    openAuthModal("signup");
+    return;
+  }
   syncStateToUser();
-  setUserModalTab(tab);
+  setUserModalTab(devMode ? tab : "profile");
   renderUserModal();
   userModal.hidden = false;
 }
@@ -489,6 +599,62 @@ function setUserModalTab(tab) {
   userTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.userTab === tab));
   if (userTabProfileEl) userTabProfileEl.hidden = tab !== "profile";
   if (userTabDirectoryEl) userTabDirectoryEl.hidden = tab !== "directory";
+}
+
+function setAuthFeedback(msg, isErr = false) {
+  if (!authFeedbackEl) return;
+  if (!msg) {
+    authFeedbackEl.hidden = true;
+    authFeedbackEl.textContent = "";
+    authFeedbackEl.classList.remove("err");
+    return;
+  }
+  authFeedbackEl.hidden = false;
+  authFeedbackEl.textContent = msg;
+  authFeedbackEl.classList.toggle("err", isErr);
+}
+
+function setAuthTab(tab) {
+  authTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.authTab === tab));
+  if (signupForm) signupForm.hidden = tab !== "signup";
+  if (loginForm) loginForm.hidden = tab !== "login";
+  if (authModalTitleEl) authModalTitleEl.textContent = tab === "signup" ? "Create an account" : "Welcome back";
+  if (authModalDescEl) {
+    authModalDescEl.textContent =
+      tab === "signup"
+        ? "Sign up with your email to save your profile, chats, and tokens."
+        : "Log in with your email and password.";
+  }
+  setAuthFeedback("");
+}
+
+function openAuthModal(tab = "signup") {
+  if (!authModal) return;
+  setAuthTab(tab);
+  authModal.hidden = false;
+  setTimeout(() => {
+    if (tab === "signup" && signupNameEl) signupNameEl.focus();
+    else if (tab === "login" && loginEmailEl) loginEmailEl.focus();
+  }, 40);
+}
+function closeAuthModal() {
+  if (authModal) authModal.hidden = true;
+}
+
+function signOut() {
+  syncStateToUser();
+  activeUserId = "";
+  devMode = false;
+  try {
+    localStorage.removeItem(DEV_KEY);
+    localStorage.removeItem(ACTIVE_USER_KEY);
+  } catch {}
+  loadGuestState();
+  closeUserModal();
+  syncAccessUI();
+  setMode(hasCarlAccess() ? currentMode : "jace");
+  newChat();
+  showToast("Signed out");
 }
 
 function switchUser(id) {
@@ -627,12 +793,10 @@ function speakText(text, btn) {
 
 function buildExtraInstructions() {
   const parts = [];
-  if (devMode) {
-    const u = activeUser();
-    if (u && u.shareBio !== false) {
-      if (u.name && u.name !== "Dev User") parts.push(`The user's name is ${u.name}.`);
-      if (u.bio && u.bio.trim()) parts.push(`User profile bio: ${u.bio.trim().slice(0, 240)}`);
-    }
+  const u = activeUser();
+  if (u && u.shareBio !== false) {
+    if (u.name && u.name !== "Dev User") parts.push(`The user's name is ${u.name}.`);
+    if (u.bio && u.bio.trim()) parts.push(`User profile bio: ${u.bio.trim().slice(0, 240)}`);
   }
   if (settings.replyLength === "short") {
     parts.push("Keep your response very short, tight, and concise.");
@@ -648,7 +812,7 @@ function buildExtraInstructions() {
 
 const save = () => {
   try {
-    if (devMode) {
+    if (activeUser()) {
       syncStateToUser();
     } else {
       localStorage.setItem(STORE_KEY, JSON.stringify(chats));
@@ -657,7 +821,7 @@ const save = () => {
 };
 const saveTokens = () => {
   try {
-    if (devMode) {
+    if (activeUser()) {
       syncStateToUser();
     } else {
       localStorage.setItem(TOKENS_KEY, String(tokens));
@@ -1049,7 +1213,7 @@ function addMessage(role, text, images = [], modelName, isLatest = false) {
   el.className = `msg ${role}`;
   const activeModel = modelName || activeModelName || MODE_UI[currentMode].defaultModel;
   const isCarl = activeModel.startsWith("CarlGPT");
-  const u = devMode ? activeUser() : null;
+  const u = activeUser();
   const userLabel = u && u.name ? u.name : "You";
   const avatarHTML =
     role === "user"
@@ -1170,8 +1334,9 @@ function handleSecretCode(rawText) {
   }
   if (code === CARL_CODE) {
     carlUnlocked = true;
-    if (devMode) {
-      activeUser().carlAccess = true;
+    const u = activeUser();
+    if (u) {
+      u.carlAccess = true;
       saveUsers();
     }
     try {
@@ -1214,14 +1379,15 @@ async function send(text) {
     return;
   }
 
+  const curUser = activeUser();
   const spentToken = Boolean(modelCfg.ultra && !hasUnlimitedUltra());
   if (spentToken) {
     tokens = Math.max(0, tokens - 1);
-    if (devMode) activeUser().tokensSpent = (activeUser().tokensSpent || 0) + 1;
+    if (curUser) curUser.tokensSpent = (curUser.tokensSpent || 0) + 1;
     saveTokens();
   }
-  if (devMode) {
-    activeUser().messagesSent = (activeUser().messagesSent || 0) + 1;
+  if (curUser) {
+    curUser.messagesSent = (curUser.messagesSent || 0) + 1;
     saveUsers();
   }
 
@@ -1252,12 +1418,9 @@ async function send(text) {
   let reply = "";
   try {
     const profileContextParts = [];
-    if (devMode) {
-      const u = activeUser();
-      if (u && u.shareBio !== false) {
-        if (u.name && u.name !== "Dev User") profileContextParts.push(`The user's name is ${u.name}.`);
-        if (u.bio && u.bio.trim()) profileContextParts.push(`User profile bio: ${u.bio.trim().slice(0, 240)}`);
-      }
+    if (curUser && curUser.shareBio !== false) {
+      if (curUser.name && curUser.name !== "Dev User") profileContextParts.push(`The user's name is ${curUser.name}.`);
+      if (curUser.bio && curUser.bio.trim()) profileContextParts.push(`User profile bio: ${curUser.bio.trim().slice(0, 240)}`);
     }
     const mergedCustom = [profileContextParts.join(" "), (settings.customInstructions || "").trim()]
       .filter(Boolean)
@@ -1366,11 +1529,11 @@ async function send(text) {
       } else {
         if (spentToken) {
           tokens += 1;
-          if (devMode) activeUser().tokensSpent = Math.max(0, (activeUser().tokensSpent || 0) - 1);
+          if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
           saveTokens();
         }
-        if (devMode) {
-          activeUser().messagesSent = Math.max(0, (activeUser().messagesSent || 0) - 1);
+        if (curUser) {
+          curUser.messagesSent = Math.max(0, (curUser.messagesSent || 0) - 1);
           saveUsers();
         }
         body.innerHTML = '<p class="error">Stopped generating.</p>';
@@ -1380,11 +1543,11 @@ async function send(text) {
     } else {
       if (spentToken) {
         tokens += 1;
-        if (devMode) activeUser().tokensSpent = Math.max(0, (activeUser().tokensSpent || 0) - 1);
+        if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
         saveTokens();
       }
-      if (devMode) {
-        activeUser().messagesSent = Math.max(0, (activeUser().messagesSent || 0) - 1);
+      if (curUser) {
+        curUser.messagesSent = Math.max(0, (curUser.messagesSent || 0) - 1);
         saveUsers();
       }
       body.innerHTML = `<p class="error">${escapeHTML(e.message)}</p>`;
@@ -1476,6 +1639,100 @@ if (devResetTokensBtn) {
   });
 }
 
+if (openSignupBtn) openSignupBtn.addEventListener("click", () => openAuthModal("signup"));
+if (openLoginBtn) openLoginBtn.addEventListener("click", () => openAuthModal("login"));
+if (topAuthBtn) topAuthBtn.addEventListener("click", () => openAuthModal("signup"));
+if (closeAuthModalBtn) closeAuthModalBtn.addEventListener("click", closeAuthModal);
+if (authModal) {
+  authModal.addEventListener("click", (e) => {
+    if (e.target === authModal) closeAuthModal();
+  });
+}
+authTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setAuthTab(btn.dataset.authTab));
+});
+
+if (signupForm) {
+  signupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = (signupNameEl?.value || "").trim();
+    const email = (signupEmailEl?.value || "").trim().toLowerCase();
+    const pw = signupPasswordEl?.value || "";
+    const pw2 = signupPassword2El?.value || "";
+    if (!name) return setAuthFeedback("Please enter your name.", true);
+    if (!isValidEmail(email)) return setAuthFeedback("Please enter a valid email address.", true);
+    if (pw.length < 6) return setAuthFeedback("Password must be at least 6 characters.", true);
+    if (pw !== pw2) return setAuthFeedback("Passwords do not match.", true);
+    if (users.some((u) => (u.email || "").toLowerCase() === email)) {
+      return setAuthFeedback("An account with this email already exists. Try logging in.", true);
+    }
+
+    const wasGuest = !isSignedIn();
+    if (!wasGuest) syncStateToUser();
+
+    const passwordHash = await hashPassword(pw);
+    const baseHandle = "@" + (name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || "user");
+    const newUser = {
+      id: "u_" + Date.now().toString(36),
+      name,
+      handle: baseHandle,
+      email,
+      passwordHash,
+      bio: "",
+      avatarColor: AVATAR_PALETTE[users.length % AVATAR_PALETTE.length],
+      avatarImg: "",
+      shareBio: true,
+      plan: "free",
+      carlAccess: carlUnlocked,
+      tokens: wasGuest ? tokens : 0,
+      redeemedCodes: wasGuest ? redeemedCodes.slice() : [],
+      chats: wasGuest ? chats.slice() : [],
+      messagesSent: wasGuest
+        ? chats.reduce((n, c) => n + (c.messages || []).filter((m) => m.role === "user").length, 0)
+        : 0,
+      tokensSpent: 0,
+      createdAt: Date.now(),
+    };
+    users.push(newUser);
+    activeUserId = newUser.id;
+    saveUsers();
+    syncUserToState();
+    signupForm.reset();
+    closeAuthModal();
+    syncAccessUI();
+    renderHistory();
+    showToast(`Welcome, ${name}`);
+  });
+}
+
+if (loginForm) {
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = (loginEmailEl?.value || "").trim().toLowerCase();
+    const pw = loginPasswordEl?.value || "";
+    if (!isValidEmail(email)) return setAuthFeedback("Please enter a valid email address.", true);
+    const found = users.find((u) => (u.email || "").toLowerCase() === email);
+    if (!found) return setAuthFeedback("No account found with that email.", true);
+    if (found.passwordHash) {
+      const ok = await verifyPassword(pw, found.passwordHash);
+      if (!ok) return setAuthFeedback("Incorrect password.", true);
+    } else if (pw.length < 1) {
+      return setAuthFeedback("Please enter your password.", true);
+    }
+
+    if (isSignedIn()) syncStateToUser();
+    activeUserId = found.id;
+    saveUsers();
+    syncUserToState();
+    loginForm.reset();
+    closeAuthModal();
+    syncAccessUI();
+    setMode(hasCarlAccess() ? currentMode : "jace");
+    newChat();
+    showToast(`Signed in as ${found.name}`);
+  });
+}
+
 if (devUsersBtn) devUsersBtn.addEventListener("click", () => openUserModal("directory"));
 if (userCardEl) userCardEl.addEventListener("click", () => openUserModal("profile"));
 if (closeUserModalBtn) closeUserModalBtn.addEventListener("click", closeUserModal);
@@ -1497,6 +1754,7 @@ if (uploadAvatarBtn && userAvatarInput) {
     try {
       const img = await compressImage(file);
       const u = activeUser();
+      if (!u) return;
       u.avatarImg = `data:${img.mimeType};base64,${img.data}`;
       saveUsers();
       renderUserCard();
@@ -1508,6 +1766,7 @@ if (uploadAvatarBtn && userAvatarInput) {
 if (clearAvatarBtn) {
   clearAvatarBtn.addEventListener("click", () => {
     const u = activeUser();
+    if (!u) return;
     u.avatarImg = "";
     saveUsers();
     renderUserCard();
@@ -1518,8 +1777,8 @@ if (clearAvatarBtn) {
 if (avatarSwatchesEl) {
   avatarSwatchesEl.addEventListener("click", (e) => {
     const sw = e.target.closest(".swatch");
-    if (!sw) return;
     const u = activeUser();
+    if (!sw || !u) return;
     u.avatarColor = sw.dataset.color || "#4a443e";
     u.avatarImg = "";
     saveUsers();
@@ -1530,7 +1789,8 @@ if (avatarSwatchesEl) {
 if (userNameInput) {
   userNameInput.addEventListener("input", () => {
     const u = activeUser();
-    u.name = userNameInput.value.trim() || "Dev User";
+    if (!u) return;
+    u.name = userNameInput.value.trim() || "User";
     saveUsers();
     renderUserCard();
     renderAvatarInto(profileAvatarPreviewEl, u);
@@ -1539,6 +1799,7 @@ if (userNameInput) {
 if (userHandleInput) {
   userHandleInput.addEventListener("input", () => {
     const u = activeUser();
+    if (!u) return;
     let h = userHandleInput.value.trim().replace(/\s+/g, "");
     if (h && !h.startsWith("@")) h = "@" + h;
     u.handle = h || "@user";
@@ -1546,21 +1807,48 @@ if (userHandleInput) {
     renderUserCard();
   });
 }
+if (userEmailInput) {
+  userEmailInput.addEventListener("change", () => {
+    const u = activeUser();
+    if (!u) return;
+    const next = userEmailInput.value.trim().toLowerCase();
+    if (next && !isValidEmail(next)) {
+      userEmailInput.value = u.email || "";
+      showToast("Invalid email address");
+      return;
+    }
+    if (next && users.some((other) => other.id !== u.id && (other.email || "").toLowerCase() === next)) {
+      userEmailInput.value = u.email || "";
+      showToast("Email already in use");
+      return;
+    }
+    u.email = next;
+    saveUsers();
+    renderUserCard();
+    if (devMode) renderUserDirectory();
+    showToast("Email updated");
+  });
+}
 if (userBioInput) {
   userBioInput.addEventListener("input", () => {
-    activeUser().bio = userBioInput.value;
+    const u = activeUser();
+    if (!u) return;
+    u.bio = userBioInput.value;
     saveUsers();
   });
 }
 if (userShareBioEl) {
   userShareBioEl.addEventListener("change", () => {
-    activeUser().shareBio = userShareBioEl.checked;
+    const u = activeUser();
+    if (!u) return;
+    u.shareBio = userShareBioEl.checked;
     saveUsers();
   });
 }
 if (userPlanSelect) {
   userPlanSelect.addEventListener("change", () => {
     const u = activeUser();
+    if (!u || !devMode) return;
     u.plan = userPlanSelect.value;
     if (u.plan === "dev") u.carlAccess = true;
     saveUsers();
@@ -1573,6 +1861,7 @@ if (userPlanSelect) {
 if (userCarlCheck) {
   userCarlCheck.addEventListener("change", () => {
     const u = activeUser();
+    if (!u || !devMode) return;
     u.carlAccess = userCarlCheck.checked;
     saveUsers();
     syncAccessUI();
@@ -1588,6 +1877,20 @@ if (userTokPlus) userTokPlus.addEventListener("click", () => setActiveUserTokens
 if (userTokPlus5) userTokPlus5.addEventListener("click", () => setActiveUserTokens(tokens + 5));
 if (userTokInput) userTokInput.addEventListener("change", () => setActiveUserTokens(userTokInput.value));
 
+if (switchAccountBtn) {
+  switchAccountBtn.addEventListener("click", () => {
+    if (devMode) {
+      setUserModalTab("directory");
+    } else {
+      closeUserModal();
+      openAuthModal("login");
+    }
+  });
+}
+if (signOutBtn) {
+  signOutBtn.addEventListener("click", signOut);
+}
+
 if (createUserForm) {
   createUserForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1596,15 +1899,25 @@ if (createUserForm) {
     let handle = (newUserHandleEl?.value || "").trim().replace(/\s+/g, "");
     if (!handle) handle = "@" + name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || "@user";
     if (!handle.startsWith("@")) handle = "@" + handle;
+    const email = (newUserEmailEl?.value || "").trim().toLowerCase();
+    if (email && !isValidEmail(email)) {
+      showToast("Invalid email address");
+      return;
+    }
+    if (email && users.some((u) => (u.email || "").toLowerCase() === email)) {
+      showToast("Email already in use");
+      return;
+    }
     const plan = newUserPlanEl?.value || "free";
     const startTok = Math.max(0, parseInt(newUserTokensEl?.value || "0", 10) || 0);
-    const palette = ["#4a443e", "#8b4f61", "#966c33", "#3f6a58", "#465a78", "#6b4d78"];
     const newUser = {
       id: "u_" + Date.now().toString(36),
       name,
       handle,
+      email,
+      passwordHash: "",
       bio: "",
-      avatarColor: palette[users.length % palette.length],
+      avatarColor: AVATAR_PALETTE[users.length % AVATAR_PALETTE.length],
       avatarImg: "",
       shareBio: true,
       plan,
@@ -1620,6 +1933,7 @@ if (createUserForm) {
     saveUsers();
     if (newUserNameEl) newUserNameEl.value = "";
     if (newUserHandleEl) newUserHandleEl.value = "";
+    if (newUserEmailEl) newUserEmailEl.value = "";
     renderUserModal();
     showToast(`Created ${name}`);
   });
@@ -1627,15 +1941,20 @@ if (createUserForm) {
 
 if (exitDevBtn) {
   exitDevBtn.addEventListener("click", () => {
+    const u = activeUser();
     syncStateToUser();
     devMode = false;
     closeUserModal();
     try {
       localStorage.removeItem(DEV_KEY);
-      chats = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
-      tokens = Math.max(0, parseInt(localStorage.getItem(TOKENS_KEY) || "0", 10) || 0);
-      redeemedCodes = JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]");
     } catch {}
+    if (!u || !u.email) {
+      activeUserId = "";
+      saveUsers();
+      loadGuestState();
+    } else {
+      syncUserToState();
+    }
     syncAccessUI();
     setMode(hasCarlAccess() ? currentMode : "jace");
     newChat();
@@ -1753,6 +2072,7 @@ document.addEventListener("keydown", (e) => {
     if (ultraModal && !ultraModal.hidden) closeUltraModal();
     if (settingsModal && !settingsModal.hidden) closeSettingsModal();
     if (userModal && !userModal.hidden) closeUserModal();
+    if (authModal && !authModal.hidden) closeAuthModal();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     newChat();
