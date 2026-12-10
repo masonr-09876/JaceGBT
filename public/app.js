@@ -18,10 +18,48 @@ const modeBtns = document.querySelectorAll(".mode-btn");
 const devPillEl = $("#devPill");
 const devPanelEl = $("#devPanel");
 const devUltraToggle = $("#devUltraToggle");
+const devHudToggle = $("#devHudToggle");
 const devAddTokenBtn = $("#devAddTokenBtn");
 const devResetTokensBtn = $("#devResetTokensBtn");
 const devUsersBtn = $("#devUsersBtn");
+const devConsoleBtn = $("#devConsoleBtn");
 const exitDevBtn = $("#exitDevBtn");
+const devHudEl = $("#devHud");
+const devHudTextEl = $("#devHudText");
+const devHudConsoleBtn = $("#devHudConsoleBtn");
+const devModal = $("#devModal");
+const closeDevModalBtn = $("#closeDevModal");
+const devTabBtns = document.querySelectorAll("[data-dev-tab]");
+const devTabInspectorEl = $("#devTabInspector");
+const devTabCodesEl = $("#devTabCodes");
+const devTabLogsEl = $("#devTabLogs");
+const devTabStorageEl = $("#devTabStorage");
+const devLogCountEl = $("#devLogCount");
+const devStatLatencyEl = $("#devStatLatency");
+const devStatReqsEl = $("#devStatReqs");
+const devStatCtxEl = $("#devStatCtx");
+const devStatEstTokEl = $("#devStatEstTok");
+const devRuntimeInfoEl = $("#devRuntimeInfo");
+const devApiOverrideEl = $("#devApiOverride");
+const devPromptPreviewEl = $("#devPromptPreview");
+const devCopyPromptBtn = $("#devCopyPromptBtn");
+const devPromptOverrideCheck = $("#devPromptOverrideCheck");
+const devPromptOverrideInput = $("#devPromptOverrideInput");
+const devCodeForm = $("#devCodeForm");
+const devNewCodeNameEl = $("#devNewCodeName");
+const devNewCodeAmtEl = $("#devNewCodeAmt");
+const devCodesListEl = $("#devCodesList");
+const devCopyLogsBtn = $("#devCopyLogsBtn");
+const devClearLogsBtn = $("#devClearLogsBtn");
+const devLogListEl = $("#devLogList");
+const devPlus10Btn = $("#devPlus10Btn");
+const devPlus100Btn = $("#devPlus100Btn");
+const devResetDailyBtn = $("#devResetDailyBtn");
+const devSeedChatBtn = $("#devSeedChatBtn");
+const devExportAllBtn = $("#devExportAllBtn");
+const devWipeAllBtn = $("#devWipeAllBtn");
+const devStorageTotalEl = $("#devStorageTotal");
+const devStorageListEl = $("#devStorageList");
 const authPromptEl = $("#authPrompt");
 const openSignupBtn = $("#openSignupBtn");
 const openLoginBtn = $("#openLoginBtn");
@@ -704,6 +742,7 @@ function signOut() {
   } catch {}
   loadGuestState();
   closeUserModal();
+  closeDevModal();
   syncAccessUI();
   setMode(hasCarlAccess() ? currentMode : "jace");
   newChat();
@@ -940,19 +979,376 @@ function syncTokenUI() {
   }
 }
 
+const DEV_HUD_KEY = "jacegbt.devHud";
+const DEV_CODES_KEY = "jacegbt.devCodes";
+const DEV_CFG_KEY = "jacegbt.devCfg";
+
+let devHudEnabled = localStorage.getItem(DEV_HUD_KEY) === "1";
+let customDevCodes = {};
+try {
+  const parsedDevCodes = JSON.parse(localStorage.getItem(DEV_CODES_KEY) || "{}");
+  if (parsedDevCodes && typeof parsedDevCodes === "object") customDevCodes = parsedDevCodes;
+} catch {}
+let devConfig = { apiOverride: "", promptOverrideOn: false, promptOverride: "" };
+try {
+  const parsedCfg = JSON.parse(localStorage.getItem(DEV_CFG_KEY) || "null");
+  if (parsedCfg && typeof parsedCfg === "object") devConfig = { ...devConfig, ...parsedCfg };
+} catch {}
+const devLogs = [];
+const devTelemetry = { requests: 0, lastLatencyMs: null, lastApiModel: "", lastStatus: "" };
+
+function saveDevConfig() {
+  try {
+    localStorage.setItem(DEV_CFG_KEY, JSON.stringify(devConfig));
+    localStorage.setItem(DEV_HUD_KEY, devHudEnabled ? "1" : "0");
+    localStorage.setItem(DEV_CODES_KEY, JSON.stringify(customDevCodes));
+  } catch {}
+}
+
+function getAllTokenCodes() {
+  return { ...TOKEN_CODES, ...customDevCodes };
+}
+
+function devLog(kind, title, meta = "", isErr = false) {
+  devLogs.unshift({
+    ts: new Date().toLocaleTimeString([], { hour12: false }),
+    kind,
+    title,
+    meta,
+    isErr,
+  });
+  if (devLogs.length > 60) devLogs.length = 60;
+  if (devLogCountEl) devLogCountEl.textContent = String(devLogs.length);
+  if (devModal && !devModal.hidden && devTabLogsEl && !devTabLogsEl.hidden) renderDevLogs();
+}
+
+function getEffectiveSystemPrompt(modelCfg) {
+  if (devMode && devConfig.promptOverrideOn && devConfig.promptOverride.trim()) {
+    return devConfig.promptOverride.trim().slice(0, 4000);
+  }
+  return modelCfg.prompt + " " + BASE_INSTRUCTIONS + buildExtraInstructions(modelCfg);
+}
+
+function updateDevHud() {
+  if (!devHudEl) return;
+  const show = Boolean(devMode && devHudEnabled);
+  devHudEl.hidden = !show;
+  if (!show || !devHudTextEl) return;
+  const cfg = MODELS[activeModelName] || MODELS["JaceGPT.FEM 1.0"];
+  const apiName = (devConfig.apiOverride || cfg.apiModel || "gemini-3.5-flash-lite").replace("gemini-", "");
+  const c = current();
+  const msgCount = c ? c.messages.length : 0;
+  const limit = cfg.ultra ? 80 : 40;
+  const lat = devTelemetry.lastLatencyMs != null ? `${devTelemetry.lastLatencyMs}ms` : "—";
+  const ov = devConfig.promptOverrideOn && devConfig.promptOverride.trim() ? " · PROMPT-OVR" : "";
+  devHudTextEl.textContent = `${activeModelName} · ${apiName} · ${lat} · mem ${msgCount}/${limit} · tok ${tokens}${ov}`;
+}
+
+function renderDevInspector() {
+  const cfg = MODELS[activeModelName] || MODELS["JaceGPT.FEM 1.0"];
+  const c = current();
+  const msgCount = c ? c.messages.length : 0;
+  const limit = cfg.ultra ? 80 : 40;
+  const sysPrompt = getEffectiveSystemPrompt(cfg);
+  const chatChars = (c ? c.messages.slice(-limit).reduce((n, m) => n + String(m.text || "").length, 0) : 0) + sysPrompt.length;
+  const estTok = Math.round(chatChars / 4);
+
+  if (devStatLatencyEl) devStatLatencyEl.textContent = devTelemetry.lastLatencyMs != null ? String(devTelemetry.lastLatencyMs) : "—";
+  if (devStatReqsEl) devStatReqsEl.textContent = String(devTelemetry.requests);
+  if (devStatCtxEl) devStatCtxEl.textContent = `${msgCount}/${limit}`;
+  if (devStatEstTokEl) devStatEstTokEl.textContent = String(estTok);
+
+  if (devRuntimeInfoEl) {
+    const endpoint = window.JACEGBT_API === "DIRECT_GEMINI" ? "DIRECT_GEMINI" : "/api/chat";
+    const apiTarget = devConfig.apiOverride || cfg.apiModel;
+    const u = activeUser();
+    devRuntimeInfoEl.innerHTML =
+      `<div>mode: <strong>${escapeHTML(currentMode)}</strong></div>` +
+      `<div>endpoint: <strong>${escapeHTML(endpoint)}</strong></div>` +
+      `<div>api: <strong>${escapeHTML(apiTarget)}</strong></div>` +
+      `<div>user: <strong>${escapeHTML(u ? u.name : "guest")}</strong></div>`;
+  }
+  if (devApiOverrideEl) devApiOverrideEl.value = devConfig.apiOverride || "";
+  if (devPromptPreviewEl) devPromptPreviewEl.textContent = sysPrompt;
+  if (devPromptOverrideCheck) devPromptOverrideCheck.checked = Boolean(devConfig.promptOverrideOn);
+  if (devPromptOverrideInput) {
+    devPromptOverrideInput.value = devConfig.promptOverride || "";
+    devPromptOverrideInput.hidden = !devConfig.promptOverrideOn;
+  }
+}
+
+function renderDevCodes() {
+  if (!devCodesListEl) return;
+  devCodesListEl.innerHTML = "";
+  const special = [
+    { code: DEV_CODE, desc: "Unlocks Dev Mode & Dev Console", kind: "system" },
+    { code: CARL_CODE, desc: "Unlocks CarlGPT mode", kind: "system" },
+  ];
+  const allTok = getAllTokenCodes();
+  const rows = [
+    ...special,
+    ...Object.entries(allTok).map(([code, amt]) => ({
+      code,
+      desc: `+${amt} ${amt === 1 ? "token" : "tokens"}`,
+      kind: Object.prototype.hasOwnProperty.call(customDevCodes, code) ? "custom" : "token",
+      used: redeemedCodes.includes(code),
+    })),
+  ];
+
+  for (const r of rows) {
+    const row = document.createElement("div");
+    row.className = "dev-row";
+    const badge =
+      r.kind === "system"
+        ? '<span class="wip-tag">UNLOCK</span>'
+        : r.kind === "custom"
+          ? '<span class="wip-tag">CUSTOM</span>'
+          : r.used
+            ? '<span class="wip-tag">USED</span>'
+            : "";
+    row.innerHTML =
+      `<div class="dev-row-main">` +
+        `<div class="dev-row-code"><span></span>${badge}</div>` +
+        `<div class="dev-row-sub"></div>` +
+      `</div>` +
+      `<div class="dev-row-acts"></div>`;
+    row.querySelector(".dev-row-code span").textContent = r.code;
+    row.querySelector(".dev-row-sub").textContent = r.desc;
+    const acts = row.querySelector(".dev-row-acts");
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "data-btn";
+    copyBtn.textContent = "Copy";
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(r.code).catch(() => {});
+      showToast(`Copied ${r.code}`);
+    };
+    acts.appendChild(copyBtn);
+
+    if (r.kind !== "system") {
+      if (r.used) {
+        const unuseBtn = document.createElement("button");
+        unuseBtn.type = "button";
+        unuseBtn.className = "data-btn";
+        unuseBtn.textContent = "Reset";
+        unuseBtn.onclick = () => {
+          redeemedCodes = redeemedCodes.filter((x) => x !== r.code);
+          saveTokens();
+          renderDevCodes();
+          showToast(`Reset ${r.code}`);
+        };
+        acts.appendChild(unuseBtn);
+      } else {
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "data-btn";
+        runBtn.textContent = "Redeem";
+        runBtn.onclick = () => {
+          const res = redeemTokenCode(r.code);
+          renderDevCodes();
+          if (res) showToast(res.ok ? `Redeemed ${r.code}` : "Already used");
+        };
+        acts.appendChild(runBtn);
+      }
+      if (r.kind === "custom") {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "data-btn danger-btn";
+        delBtn.textContent = "Del";
+        delBtn.onclick = () => {
+          delete customDevCodes[r.code];
+          saveDevConfig();
+          renderDevCodes();
+          showToast(`Deleted ${r.code}`);
+        };
+        acts.appendChild(delBtn);
+      }
+    }
+    devCodesListEl.appendChild(row);
+  }
+}
+
+function renderDevLogs() {
+  if (devLogCountEl) devLogCountEl.textContent = String(devLogs.length);
+  if (!devLogListEl) return;
+  devLogListEl.innerHTML = "";
+  if (!devLogs.length) {
+    const empty = document.createElement("div");
+    empty.className = "setting-hint";
+    empty.textContent = "No network or Dev events recorded yet this session.";
+    devLogListEl.appendChild(empty);
+    return;
+  }
+  for (const entry of devLogs) {
+    const el = document.createElement("div");
+    el.className = "dev-log-entry" + (entry.isErr ? " err" : "");
+    el.innerHTML =
+      `<div class="dev-log-head"><span></span><span class="wip-tag"></span></div>` +
+      (entry.meta ? `<div class="dev-log-meta"></div>` : "");
+    el.querySelector(".dev-log-head span").textContent = `${entry.ts} · ${entry.title}`;
+    el.querySelector(".dev-log-head .wip-tag").textContent = entry.kind;
+    if (entry.meta) el.querySelector(".dev-log-meta").textContent = entry.meta;
+    devLogListEl.appendChild(el);
+  }
+}
+
+function renderDevStorage() {
+  if (!devStorageListEl) return;
+  devStorageListEl.innerHTML = "";
+  const keys = [];
+  let totalBytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith("jacegbt.")) continue;
+      const val = localStorage.getItem(k) || "";
+      const bytes = val.length * 2;
+      totalBytes += bytes;
+      keys.push({ k, bytes });
+    }
+  } catch {}
+  keys.sort((a, b) => b.bytes - a.bytes);
+  if (devStorageTotalEl) devStorageTotalEl.textContent = `${(totalBytes / 1024).toFixed(1)} KB`;
+  if (!keys.length) {
+    const empty = document.createElement("div");
+    empty.className = "setting-hint";
+    empty.textContent = "No jacegbt.* keys stored.";
+    devStorageListEl.appendChild(empty);
+    return;
+  }
+  for (const item of keys) {
+    const row = document.createElement("div");
+    row.className = "dev-row";
+    row.innerHTML =
+      `<div class="dev-row-main"><div class="dev-row-code"></div><div class="dev-row-sub"></div></div>` +
+      `<div class="dev-row-acts"><button type="button" class="data-btn danger-btn">Clear</button></div>`;
+    row.querySelector(".dev-row-code").textContent = item.k;
+    row.querySelector(".dev-row-sub").textContent = `${(item.bytes / 1024).toFixed(2)} KB`;
+    row.querySelector("button").onclick = () => {
+      if (!confirm(`Clear storage key "${item.k}"?`)) return;
+      try {
+        localStorage.removeItem(item.k);
+      } catch {}
+      renderDevStorage();
+      showToast(`Cleared ${item.k}`);
+    };
+    devStorageListEl.appendChild(row);
+  }
+}
+
+function setDevTab(tab) {
+  devTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.devTab === tab));
+  if (devTabInspectorEl) devTabInspectorEl.hidden = tab !== "inspector";
+  if (devTabCodesEl) devTabCodesEl.hidden = tab !== "codes";
+  if (devTabLogsEl) devTabLogsEl.hidden = tab !== "logs";
+  if (devTabStorageEl) devTabStorageEl.hidden = tab !== "storage";
+  if (tab === "inspector") renderDevInspector();
+  else if (tab === "codes") renderDevCodes();
+  else if (tab === "logs") renderDevLogs();
+  else if (tab === "storage") renderDevStorage();
+}
+
+function openDevModal(tab = "inspector") {
+  if (!devMode || !devModal) return;
+  setDevTab(tab);
+  devModal.hidden = false;
+}
+function closeDevModal() {
+  if (devModal) devModal.hidden = true;
+}
+
+function handleDevSlashCommand(rawText) {
+  if (!devMode || !rawText.startsWith("/")) return false;
+  const parts = rawText.trim().split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const arg = parts.slice(1).join(" ").trim();
+  if (cmd === "/dev" || cmd === "/console") {
+    openDevModal("inspector");
+    input.value = "";
+    autosize();
+    return true;
+  }
+  if (cmd === "/clear") {
+    newChat();
+    input.value = "";
+    autosize();
+    showToast("Started fresh chat");
+    return true;
+  }
+  if (cmd === "/tokens") {
+    if (!arg) {
+      addSystemNotice(`Current token balance: ${tokens}. Usage: /tokens +10 or /tokens 25`);
+    } else if (/^[+-]\d+$/.test(arg)) {
+      tokens = Math.max(0, Math.min(9999, tokens + parseInt(arg, 10)));
+      saveTokens();
+      addSystemNotice(`Tokens updated to ${tokens}.`);
+      showToast(`Tokens: ${tokens}`);
+    } else if (/^\d+$/.test(arg)) {
+      tokens = Math.max(0, Math.min(9999, parseInt(arg, 10)));
+      saveTokens();
+      addSystemNotice(`Tokens set to ${tokens}.`);
+      showToast(`Tokens: ${tokens}`);
+    } else {
+      addSystemNotice("Usage: /tokens +10 or /tokens 25");
+    }
+    devLog("DEV", `Slash command ${rawText}`, `tokens=${tokens}`);
+    input.value = "";
+    autosize();
+    return true;
+  }
+  if (cmd === "/model") {
+    if (!arg) {
+      addSystemNotice(`Active model: ${activeModelName}. Available: ${Object.keys(MODELS).join(", ")}`);
+    } else {
+      const q = arg.toLowerCase();
+      const match = Object.keys(MODELS).find((m) => m.toLowerCase().includes(q));
+      if (!match) {
+        addSystemNotice(`No model matching "${arg}".`);
+      } else {
+        const cfg = MODELS[match];
+        if (cfg.mode !== currentMode) setMode(cfg.mode);
+        activeModelName = match;
+        if (modelSelect) modelSelect.value = match;
+        try {
+          localStorage.setItem(MODEL_KEY, activeModelName);
+        } catch {}
+        updateSpecialtyBadge();
+        syncUltraBar();
+        updateDevHud();
+        addSystemNotice(`Switched model to ${match}.`);
+        showToast(`Model: ${match}`);
+        devLog("DEV", `Switched model`, match);
+      }
+    }
+    input.value = "";
+    autosize();
+    return true;
+  }
+  if (cmd === "/help") {
+    addSystemNotice("Dev slash commands: /dev (open console), /tokens +10 (edit balance), /model <name> (switch model), /clear (new chat), /help (show commands).");
+    input.value = "";
+    autosize();
+    return true;
+  }
+  return false;
+}
+
 function redeemTokenCode(rawCode) {
   const code = (rawCode || "").trim().toUpperCase();
-  if (!Object.prototype.hasOwnProperty.call(TOKEN_CODES, code)) return null;
+  const allCodes = getAllTokenCodes();
+  if (!Object.prototype.hasOwnProperty.call(allCodes, code)) return null;
   if (redeemedCodes.includes(code)) {
     return {
       ok: false,
       message: `Code ${code} has already been redeemed. Balance: ${formatTokens(tokens).toLowerCase()}.`,
     };
   }
-  const amount = TOKEN_CODES[code];
+  const amount = allCodes[code];
   tokens += amount;
   redeemedCodes.push(code);
   saveTokens();
+  devLog("CODE", `Redeemed ${code}`, `+${amount} token(s), balance=${tokens}`);
   return {
     ok: true,
     amount,
@@ -1177,18 +1573,21 @@ function populateModelSelect() {
   } catch {}
   updateSpecialtyBadge();
   syncUltraBar();
+  updateDevHud();
 }
 
 function syncAccessUI() {
   if (devPillEl) devPillEl.hidden = !devMode;
   if (devPanelEl) devPanelEl.hidden = !devMode;
   if (devUltraToggle) devUltraToggle.checked = devUltra;
+  if (devHudToggle) devHudToggle.checked = devHudEnabled;
   if (modeSwitchEl) modeSwitchEl.hidden = !hasCarlAccess();
   if (!hasCarlAccess() && currentMode === "carl") {
     currentMode = "jace";
   }
   renderUserCard();
   syncTokenUI();
+  updateDevHud();
 }
 
 function updateWelcomeForMode() {
@@ -1518,6 +1917,7 @@ function newChat() {
   titleEl.textContent = MODE_UI[currentMode].brand;
   updateWelcomeForMode();
   renderHistory();
+  updateDevHud();
   input.focus();
 }
 
@@ -1531,6 +1931,7 @@ function openChat(id) {
     addMessage(m.role, m.text, m.images, m.model, idx === c.messages.length - 1 && m.role === "assistant")
   );
   renderHistory();
+  updateDevHud();
   if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 }
 
@@ -1572,8 +1973,9 @@ function handleSecretCode(rawText) {
     renderHistory();
     input.value = "";
     autosize();
-    addSystemNotice("Dev Mode unlocked. CarlGPT, Users & Profiles, and unlimited Ultra models are enabled.");
+    addSystemNotice("Dev Mode unlocked. CarlGPT, Users & Profiles, Dev Console (Ctrl+Shift+D), and unlimited Ultra models are enabled.");
     showToast("Dev Mode unlocked");
+    devLog("DEV", "Dev Mode unlocked");
     return true;
   }
   if (code === CARL_CODE) {
@@ -1592,6 +1994,7 @@ function handleSecretCode(rawText) {
     autosize();
     addSystemNotice("CarlGPT unlocked.");
     showToast("CarlGPT unlocked");
+    devLog("CODE", "CarlGPT unlocked via code");
     return true;
   }
   const tokenRes = redeemTokenCode(code);
@@ -1609,7 +2012,8 @@ async function send(text) {
   text = (text || "").trim();
   if ((!text && pendingImages.length === 0) || busy) return;
 
-  // Check secret unlock & token codes before calling AI
+  // Check Dev slash commands and secret unlock / token codes before calling AI
+  if (pendingImages.length === 0 && handleDevSlashCommand(text)) return;
   if (pendingImages.length === 0 && handleSecretCode(text)) return;
 
   const chosenModel = activeModelName || MODE_UI[currentMode].defaultModel;
@@ -1660,6 +2064,10 @@ async function send(text) {
   const body = addMessage("assistant", "", [], chosenModel);
   const assistantEl = body.closest(".msg");
   let reply = "";
+  const reqStart = performance.now();
+  const targetApiModel = (devMode && devConfig.apiOverride) || modelCfg.apiModel;
+  let actualApiModel = targetApiModel;
+  devTelemetry.requests += 1;
   try {
     const profileContextParts = [];
     if (curUser && curUser.shareBio !== false) {
@@ -1676,6 +2084,11 @@ async function send(text) {
       deepThink: Boolean(modelCfg.ultra && settings.ultraDeepThink),
       hdImages: Boolean(modelCfg.ultra && settings.ultraHdImages),
       imageStyle: settings.ultraImageStyle || "auto",
+      devPromptOverride:
+        devMode && devConfig.promptOverrideOn && devConfig.promptOverride.trim()
+          ? devConfig.promptOverride.trim().slice(0, 4000)
+          : "",
+      devApiModelOverride: devMode && devConfig.apiOverride ? devConfig.apiOverride : "",
     };
     if (window.JACEGBT_API === "DIRECT_GEMINI") {
       const historyLimit = modelCfg.ultra ? 80 : 40;
@@ -1693,7 +2106,7 @@ async function send(text) {
         };
       });
       const systemInstruction = {
-        parts: [{ text: modelCfg.prompt + " " + BASE_INSTRUCTIONS + buildExtraInstructions(modelCfg) }],
+        parts: [{ text: getEffectiveSystemPrompt(modelCfg) }],
       };
       const generationConfig = { temperature: aiSettings.temperature };
       const callGemini = (mName) =>
@@ -1709,8 +2122,10 @@ async function send(text) {
             body: JSON.stringify({ systemInstruction, contents, generationConfig }),
           }
         );
-      let res = await callGemini(modelCfg.apiModel);
-      if (!res.ok && (res.status === 429 || res.status === 503) && modelCfg.apiModel !== "gemini-3.5-flash-lite") {
+      let res = await callGemini(targetApiModel);
+      if (!res.ok && (res.status === 429 || res.status === 503) && targetApiModel !== "gemini-3.5-flash-lite") {
+        devLog("FALLBACK", `${targetApiModel} HTTP ${res.status}`, "Falling back to gemini-3.5-flash-lite", true);
+        actualApiModel = "gemini-3.5-flash-lite";
         res = await callGemini("gemini-3.5-flash-lite");
       }
       if (!res.ok) {
@@ -1760,6 +2175,11 @@ async function send(text) {
       }
     }
     if (!reply) throw new Error("No response received. Try again.");
+    const elapsedMs = Math.round(performance.now() - reqStart);
+    devTelemetry.lastLatencyMs = elapsedMs;
+    devTelemetry.lastApiModel = actualApiModel;
+    devTelemetry.lastStatus = "OK";
+    devLog("API", `${chosenModel} · ${elapsedMs}ms`, `api=${actualApiModel} · ${reply.length} chars`);
     chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
     save();
     refreshRegenButtons();
@@ -1769,7 +2189,11 @@ async function send(text) {
       speakText(reply, speakBtn);
     }
   } catch (e) {
+    const elapsedMs = Math.round(performance.now() - reqStart);
+    devTelemetry.lastLatencyMs = elapsedMs;
     if (e && e.name === "AbortError") {
+      devTelemetry.lastStatus = "ABORT";
+      devLog("ABORT", `${chosenModel} stopped · ${elapsedMs}ms`, `${reply.length} chars partial`);
       if (reply) {
         chat.messages.push({ role: "assistant", text: reply, model: chosenModel });
         save();
@@ -1789,6 +2213,8 @@ async function send(text) {
         save();
       }
     } else {
+      devTelemetry.lastStatus = "ERR";
+      devLog("ERROR", `${chosenModel} failed · ${elapsedMs}ms`, e?.message || "Unknown error", true);
       if (spentToken) {
         tokens += 1;
         if (curUser) curUser.tokensSpent = Math.max(0, (curUser.tokensSpent || 0) - 1);
@@ -1807,6 +2233,8 @@ async function send(text) {
     activeAbort = null;
     syncTokenUI();
     populateModelSelect();
+    updateDevHud();
+    if (devModal && !devModal.hidden) renderDevInspector();
     updateSend();
     input.focus();
   }
@@ -1849,6 +2277,7 @@ if (modelSelect) {
     } catch {}
     updateSpecialtyBadge();
     syncUltraBar();
+    updateDevHud();
   });
 }
 
@@ -2188,12 +2617,192 @@ if (createUserForm) {
   });
 }
 
+if (devHudToggle) {
+  devHudToggle.addEventListener("change", () => {
+    devHudEnabled = devHudToggle.checked;
+    saveDevConfig();
+    updateDevHud();
+    showToast(devHudEnabled ? "Dev HUD on" : "Dev HUD off");
+  });
+}
+if (devConsoleBtn) devConsoleBtn.addEventListener("click", () => openDevModal("inspector"));
+if (devHudConsoleBtn) devHudConsoleBtn.addEventListener("click", () => openDevModal("inspector"));
+if (closeDevModalBtn) closeDevModalBtn.addEventListener("click", closeDevModal);
+if (devModal) {
+  devModal.addEventListener("click", (e) => {
+    if (e.target === devModal) closeDevModal();
+  });
+}
+devTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setDevTab(btn.dataset.devTab));
+});
+
+if (devApiOverrideEl) {
+  devApiOverrideEl.addEventListener("change", () => {
+    devConfig.apiOverride = devApiOverrideEl.value;
+    saveDevConfig();
+    renderDevInspector();
+    updateDevHud();
+    devLog("DEV", "API model override", devConfig.apiOverride || "auto");
+    showToast(devConfig.apiOverride ? `API: ${devConfig.apiOverride}` : "API model: Auto");
+  });
+}
+if (devCopyPromptBtn) {
+  devCopyPromptBtn.addEventListener("click", () => {
+    const text = devPromptPreviewEl?.textContent || "";
+    navigator.clipboard.writeText(text).catch(() => {});
+    showToast("System prompt copied");
+  });
+}
+if (devPromptOverrideCheck) {
+  devPromptOverrideCheck.addEventListener("change", () => {
+    devConfig.promptOverrideOn = devPromptOverrideCheck.checked;
+    saveDevConfig();
+    renderDevInspector();
+    updateDevHud();
+    showToast(devConfig.promptOverrideOn ? "Prompt override active" : "Prompt override off");
+  });
+}
+if (devPromptOverrideInput) {
+  devPromptOverrideInput.addEventListener("input", () => {
+    devConfig.promptOverride = devPromptOverrideInput.value;
+    saveDevConfig();
+    if (devPromptPreviewEl) {
+      devPromptPreviewEl.textContent = getEffectiveSystemPrompt(MODELS[activeModelName] || MODELS["JaceGPT.FEM 1.0"]);
+    }
+    updateDevHud();
+  });
+}
+
+if (devCodeForm) {
+  devCodeForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const code = (devNewCodeNameEl?.value || "").trim().toUpperCase().replace(/\s+/g, "");
+    const amt = Math.max(1, Math.min(500, parseInt(devNewCodeAmtEl?.value || "1", 10) || 1));
+    if (!code) return;
+    if (code === DEV_CODE || code === CARL_CODE || Object.prototype.hasOwnProperty.call(TOKEN_CODES, code)) {
+      showToast("Code already exists as a built-in code");
+      return;
+    }
+    customDevCodes[code] = amt;
+    saveDevConfig();
+    if (devNewCodeNameEl) devNewCodeNameEl.value = "";
+    renderDevCodes();
+    devLog("DEV", `Created code ${code}`, `+${amt} token(s)`);
+    showToast(`Added code ${code} (+${amt})`);
+  });
+}
+
+if (devCopyLogsBtn) {
+  devCopyLogsBtn.addEventListener("click", () => {
+    navigator.clipboard.writeText(JSON.stringify(devLogs, null, 2)).catch(() => {});
+    showToast("Logs copied as JSON");
+  });
+}
+if (devClearLogsBtn) {
+  devClearLogsBtn.addEventListener("click", () => {
+    devLogs.length = 0;
+    renderDevLogs();
+    showToast("Logs cleared");
+  });
+}
+
+if (devPlus10Btn) {
+  devPlus10Btn.addEventListener("click", () => {
+    tokens = Math.min(9999, tokens + 10);
+    saveTokens();
+    updateDevHud();
+    devLog("DEV", "Added +10 tokens", `balance=${tokens}`);
+    showToast("+10 tokens added");
+  });
+}
+if (devPlus100Btn) {
+  devPlus100Btn.addEventListener("click", () => {
+    tokens = Math.min(9999, tokens + 100);
+    saveTokens();
+    updateDevHud();
+    devLog("DEV", "Added +100 tokens", `balance=${tokens}`);
+    showToast("+100 tokens added");
+  });
+}
+if (devResetDailyBtn) {
+  devResetDailyBtn.addEventListener("click", () => {
+    setLastDailyClaim(0);
+    if (ultraModal && !ultraModal.hidden) renderTokenVault();
+    devLog("DEV", "Reset daily token cooldown");
+    showToast("Daily token claim ready");
+  });
+}
+if (devSeedChatBtn) {
+  devSeedChatBtn.addEventListener("click", () => {
+    const demoModel = activeModelName || "JaceGPT.FEM 2.0 Ultra";
+    const c = {
+      id: "demo_" + Date.now().toString(36),
+      title: "Dev sandbox test chat",
+      messages: [
+        { role: "user", text: "Show me a quick JavaScript snippet and a bullet list to test UI rendering." },
+        {
+          role: "assistant",
+          model: demoModel,
+          text:
+            "### Sandbox Render Check\n\n- **Typography** & spacing look clean\n- **Code copy** button works below\n- **Ultra badge** and Markdown export ready\n\n```js\nconst greet = (name) => `Hello, ${name}!`;\nconsole.log(greet('Dev'));\n```",
+        },
+      ],
+    };
+    chats.unshift(c);
+    save();
+    openChat(c.id);
+    closeDevModal();
+    devLog("DEV", "Seeded demo chat", c.id);
+    showToast("Demo chat seeded");
+  });
+}
+if (devExportAllBtn) {
+  devExportAllBtn.addEventListener("click", () => {
+    const dump = {
+      exportedAt: new Date().toISOString(),
+      activeUserId,
+      settings,
+      devConfig,
+      customDevCodes,
+      users,
+      chats,
+      tokens,
+      redeemedCodes,
+    };
+    const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "jacegpt-dev-backup.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    devLog("DEV", "Exported full state backup");
+    showToast("Exported full backup");
+  });
+}
+if (devWipeAllBtn) {
+  devWipeAllBtn.addEventListener("click", () => {
+    if (!confirm("Wipe ALL local JaceGPT data (users, chats, tokens, settings) and reload?")) return;
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("jacegbt.")) toRemove.push(k);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {}
+    location.reload();
+  });
+}
+
 if (exitDevBtn) {
   exitDevBtn.addEventListener("click", () => {
     const u = activeUser();
     syncStateToUser();
     devMode = false;
     closeUserModal();
+    closeDevModal();
     try {
       localStorage.removeItem(DEV_KEY);
     } catch {}
@@ -2361,6 +2970,13 @@ document.addEventListener("keydown", (e) => {
     if (settingsModal && !settingsModal.hidden) closeSettingsModal();
     if (userModal && !userModal.hidden) closeUserModal();
     if (authModal && !authModal.hidden) closeAuthModal();
+    if (devModal && !devModal.hidden) closeDevModal();
+  } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {
+    if (devMode) {
+      e.preventDefault();
+      if (devModal && devModal.hidden) openDevModal("inspector");
+      else closeDevModal();
+    }
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     newChat();

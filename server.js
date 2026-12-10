@@ -182,7 +182,10 @@ async function handleChat(req, res) {
   if (typeof settings?.customInstructions === "string" && settings.customInstructions.trim()) {
     extraParts.push("User custom instructions: " + settings.customInstructions.trim().slice(0, 800));
   }
-  const systemPrompt = modelCfg.prompt + " " + BASE_INSTRUCTIONS + (extraParts.length ? " " + extraParts.join(" ") : "");
+  const systemPrompt =
+    typeof settings?.devPromptOverride === "string" && settings.devPromptOverride.trim()
+      ? settings.devPromptOverride.trim().slice(0, 4000)
+      : modelCfg.prompt + " " + BASE_INSTRUCTIONS + (extraParts.length ? " " + extraParts.join(" ") : "");
   const temp = Number(settings?.temperature);
   const generationConfig = Number.isFinite(temp) ? { temperature: Math.min(2, Math.max(0, temp)) } : undefined;
 
@@ -217,7 +220,9 @@ async function handleChat(req, res) {
       }
     ).catch((e) => ({ ok: false, status: 502, text: async () => e.message }));
 
-  const primaryModel = modelCfg.apiModel || MODEL;
+  const ALLOWED_OVERRIDES = new Set(["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+  const overrideApi = ALLOWED_OVERRIDES.has(settings?.devApiModelOverride) ? settings.devApiModelOverride : "";
+  const primaryModel = overrideApi || modelCfg.apiModel || MODEL;
   let upstream = await callUpstream(primaryModel);
   if (!upstream.ok && (upstream.status === 429 || upstream.status === 503) && primaryModel !== MODEL) {
     upstream = await callUpstream(MODEL);
