@@ -3009,13 +3009,12 @@ function handleHiddenSecret(rawText) {
   const code = (rawText || "").trim().toUpperCase();
   if (code === "KEYS") {
     const claimed = claimSecretToken("KEYS", 1);
-    playSecretFanfare([440, 554.37, 659.25, 880]);
     openSecretMedia({
       title: "KEYS",
       subtitle: claimed
         ? "+1 Ultra token added to your balance."
         : "Secret video replayed (token already claimed).",
-      embedUrl: "https://jumpshare.com/embed/ENMaHR4vGIV7600JJZEd",
+      embedUrl: "https://jumpshare.com/embed/ENMaHR4vGIV7600JJZEd?autoplay=1",
       directUrl: "https://jumpshare.com/s/ENMaHR4vGIV7600JJZEd",
     });
     showToast(claimed ? "Secret KEYS: +1 token" : "Playing KEYS");
@@ -3025,6 +3024,25 @@ function handleHiddenSecret(rawText) {
       message: claimed
         ? `Secret KEYS unlocked: +1 token added (balance: ${formatTokens(tokens).toLowerCase()}).`
         : "Playing secret KEYS.",
+    };
+  }
+  if (code === "2011") {
+    const claimed = claimSecretToken("2011", 1);
+    openSecretMedia({
+      title: "2011",
+      subtitle: claimed
+        ? "+1 Ultra token added to your balance."
+        : "Secret video replayed (token already claimed).",
+      embedUrl: "https://jumpshare.com/embed/o3tN34tNB832qr8qEF15?autoplay=1",
+      directUrl: "https://jumpshare.com/share/o3tN34tNB832qr8qEF15",
+    });
+    showToast(claimed ? "Secret 2011: +1 token" : "Playing 2011");
+    return {
+      ok: true,
+      claimed,
+      message: claimed
+        ? `Secret 2011 unlocked: +1 token added (balance: ${formatTokens(tokens).toLowerCase()}).`
+        : "Playing secret 2011.",
     };
   }
   if (code === "MATRIX") {
