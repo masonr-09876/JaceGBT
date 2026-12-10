@@ -4576,23 +4576,26 @@ messagesEl.addEventListener("click", (e) => {
   setTimeout(() => (e.target.textContent = "Copy"), 1500);
 });
 
-// ---------- Site Like Meter ----------
+// ---------- Site Like & Dislike Meter ----------
 const SITE_LIKES_KEY = "jacegbt_site_likes_v1";
-const LIKE_GOALS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 const siteLikeBtn = $("#siteLikeBtn");
-const siteLikeLabelEl = $("#siteLikeLabel");
+const siteDislikeBtn = $("#siteDislikeBtn");
 const siteLikeCountEl = $("#siteLikeCount");
+const siteDislikeCountEl = $("#siteDislikeCount");
 const siteLikeFillEl = $("#siteLikeFill");
+const siteDislikeFillEl = $("#siteDislikeFill");
 const siteLikeGoalEl = $("#siteLikeGoal");
+const siteLikeTotalEl = $("#siteLikeTotal");
 const siteLikePctEl = $("#siteLikePct");
 
-let siteLikes = { count: 0, liked: false };
+let siteLikes = { likes: 0, dislikes: 0, vote: null };
 try {
-  const savedLikes = JSON.parse(localStorage.getItem(SITE_LIKES_KEY) || "null");
-  if (savedLikes && typeof savedLikes === "object") {
+  const saved = JSON.parse(localStorage.getItem(SITE_LIKES_KEY) || "null");
+  if (saved && typeof saved === "object") {
     siteLikes = {
-      count: Math.max(0, parseInt(savedLikes.count, 10) || 0),
-      liked: Boolean(savedLikes.liked),
+      likes: Math.max(0, parseInt(saved.likes ?? saved.count, 10) || 0),
+      dislikes: Math.max(0, parseInt(saved.dislikes, 10) || 0),
+      vote: saved.vote === "like" || saved.vote === "dislike" ? saved.vote : saved.liked ? "like" : null,
     };
   }
 } catch {}
@@ -4604,18 +4607,34 @@ function saveSiteLikes() {
 }
 
 function renderSiteLikes() {
-  const count = Math.max(0, siteLikes.count);
-  const goal = LIKE_GOALS.find((g) => count < g) || Math.ceil((count + 1) / 1000) * 1000;
-  const pct = Math.min(100, Math.round((count / goal) * 100));
+  const likes = Math.max(0, siteLikes.likes);
+  const dislikes = Math.max(0, siteLikes.dislikes);
+  const total = likes + dislikes;
+  const likePct = total > 0 ? Math.round((likes / total) * 100) : 0;
+  const dislikePct = total > 0 ? 100 - likePct : 0;
+
   if (siteLikeBtn) {
-    siteLikeBtn.classList.toggle("liked", siteLikes.liked);
-    siteLikeBtn.setAttribute("aria-pressed", String(siteLikes.liked));
+    siteLikeBtn.classList.toggle("liked", siteLikes.vote === "like");
+    siteLikeBtn.setAttribute("aria-pressed", String(siteLikes.vote === "like"));
   }
-  if (siteLikeLabelEl) siteLikeLabelEl.textContent = siteLikes.liked ? "Liked" : "Like site";
-  if (siteLikeCountEl) siteLikeCountEl.textContent = `${count.toLocaleString()} ${count === 1 ? "like" : "likes"}`;
-  if (siteLikeFillEl) siteLikeFillEl.style.width = `${pct}%`;
-  if (siteLikeGoalEl) siteLikeGoalEl.textContent = `Goal: ${goal.toLocaleString()} likes`;
-  if (siteLikePctEl) siteLikePctEl.textContent = `${pct}%`;
+  if (siteDislikeBtn) {
+    siteDislikeBtn.classList.toggle("disliked", siteLikes.vote === "dislike");
+    siteDislikeBtn.setAttribute("aria-pressed", String(siteLikes.vote === "dislike"));
+  }
+  if (siteLikeCountEl) siteLikeCountEl.textContent = likes.toLocaleString();
+  if (siteDislikeCountEl) siteDislikeCountEl.textContent = dislikes.toLocaleString();
+  if (siteLikeFillEl) siteLikeFillEl.style.width = `${likePct}%`;
+  if (siteDislikeFillEl) siteDislikeFillEl.style.width = `${dislikePct}%`;
+  if (siteLikePctEl) siteLikePctEl.textContent = total > 0 ? `${likePct}%` : "—";
+  if (siteLikeGoalEl) {
+    siteLikeGoalEl.textContent =
+      siteLikes.vote === "like"
+        ? "You liked JaceGPT"
+        : siteLikes.vote === "dislike"
+          ? "You disliked JaceGPT"
+          : "Rate JaceGPT";
+  }
+  if (siteLikeTotalEl) siteLikeTotalEl.textContent = `${total.toLocaleString()} ${total === 1 ? "vote" : "votes"}`;
 }
 
 async function syncSiteLikesFromServer() {
@@ -4624,46 +4643,65 @@ async function syncSiteLikesFromServer() {
     const r = await fetch("/api/likes");
     if (!r.ok) return;
     const data = await r.json();
-    if (typeof data?.count === "number") {
-      siteLikes.count = Math.max(siteLikes.liked ? 1 : 0, Math.floor(data.count));
+    if (typeof data?.likes === "number") {
+      siteLikes.likes = Math.max(siteLikes.vote === "like" ? 1 : 0, Math.floor(data.likes));
+      siteLikes.dislikes = Math.max(siteLikes.vote === "dislike" ? 1 : 0, Math.floor(data.dislikes || 0));
       saveSiteLikes();
       renderSiteLikes();
     }
   } catch {}
 }
 
-if (siteLikeBtn) {
-  siteLikeBtn.addEventListener("click", async () => {
-    const delta = siteLikes.liked ? -1 : 1;
-    siteLikes.liked = !siteLikes.liked;
-    siteLikes.count = Math.max(0, siteLikes.count + delta);
-    saveSiteLikes();
-    renderSiteLikes();
-    if (siteLikes.liked) {
-      playSound("done");
-      showToast("Thanks for liking JaceGPT!");
-    } else {
-      showToast("Like removed");
-    }
-    if (window.JACEGBT_API !== "DIRECT_GEMINI") {
-      try {
-        const r = await fetch("/api/likes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delta }),
-        });
-        if (r.ok) {
-          const data = await r.json();
-          if (typeof data?.count === "number") {
-            siteLikes.count = Math.max(0, Math.floor(data.count));
-            saveSiteLikes();
-            renderSiteLikes();
-          }
+async function castSiteVote(kind) {
+  let likesDelta = 0;
+  let dislikesDelta = 0;
+  if (siteLikes.vote === kind) {
+    if (kind === "like") likesDelta = -1;
+    else dislikesDelta = -1;
+    siteLikes.vote = null;
+  } else {
+    if (siteLikes.vote === "like") likesDelta -= 1;
+    if (siteLikes.vote === "dislike") dislikesDelta -= 1;
+    if (kind === "like") likesDelta += 1;
+    else dislikesDelta += 1;
+    siteLikes.vote = kind;
+  }
+  siteLikes.likes = Math.max(0, siteLikes.likes + likesDelta);
+  siteLikes.dislikes = Math.max(0, siteLikes.dislikes + dislikesDelta);
+  saveSiteLikes();
+  renderSiteLikes();
+
+  if (siteLikes.vote === "like") {
+    playSound("done");
+    showToast("Liked JaceGPT");
+  } else if (siteLikes.vote === "dislike") {
+    showToast("Disliked JaceGPT");
+  } else {
+    showToast("Vote removed");
+  }
+
+  if (window.JACEGBT_API !== "DIRECT_GEMINI") {
+    try {
+      const r = await fetch("/api/likes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ likesDelta, dislikesDelta }),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        if (typeof data?.likes === "number") {
+          siteLikes.likes = Math.max(0, Math.floor(data.likes));
+          siteLikes.dislikes = Math.max(0, Math.floor(data.dislikes || 0));
+          saveSiteLikes();
+          renderSiteLikes();
         }
-      } catch {}
-    }
-  });
+      }
+    } catch {}
+  }
 }
+
+if (siteLikeBtn) siteLikeBtn.addEventListener("click", () => castSiteVote("like"));
+if (siteDislikeBtn) siteDislikeBtn.addEventListener("click", () => castSiteVote("dislike"));
 
 if (window.innerWidth <= 760) document.body.classList.add("sidebar-hidden");
 applySettings();

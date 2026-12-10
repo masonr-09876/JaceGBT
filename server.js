@@ -304,20 +304,27 @@ async function handleChat(req, res) {
 }
 
 const LIKES_FILE = path.join(__dirname, "likes.json");
-function readLikesCount() {
+function readLikesData() {
   try {
     const raw = JSON.parse(fs.readFileSync(LIKES_FILE, "utf8"));
-    return Math.max(0, parseInt(raw?.count, 10) || 0);
+    return {
+      likes: Math.max(0, parseInt(raw?.likes ?? raw?.count, 10) || 0),
+      dislikes: Math.max(0, parseInt(raw?.dislikes, 10) || 0),
+    };
   } catch {
-    return 0;
+    return { likes: 0, dislikes: 0 };
   }
 }
-function writeLikesCount(count) {
-  const safe = Math.max(0, parseInt(count, 10) || 0);
+function writeLikesData(likes, dislikes) {
+  const safe = {
+    likes: Math.max(0, parseInt(likes, 10) || 0),
+    dislikes: Math.max(0, parseInt(dislikes, 10) || 0),
+    updatedAt: Date.now(),
+  };
   try {
-    fs.writeFileSync(LIKES_FILE, JSON.stringify({ count: safe, updatedAt: Date.now() }, null, 2));
+    fs.writeFileSync(LIKES_FILE, JSON.stringify(safe, null, 2));
   } catch {}
-  return safe;
+  return { likes: safe.likes, dislikes: safe.dislikes };
 }
 
 http
@@ -330,7 +337,7 @@ http
       });
     } else if (req.url === "/api/likes" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ count: readLikesCount() }));
+      res.end(JSON.stringify(readLikesData()));
     } else if (req.url === "/api/likes" && req.method === "POST") {
       let raw = "";
       req.on("data", (c) => {
@@ -338,14 +345,17 @@ http
         if (raw.length > 4096) req.destroy();
       });
       req.on("end", () => {
-        let delta = 1;
+        let likesDelta = 0;
+        let dislikesDelta = 0;
         try {
           const parsed = JSON.parse(raw || "{}");
-          delta = parsed.delta === -1 ? -1 : 1;
+          if (parsed.likesDelta === 1 || parsed.likesDelta === -1) likesDelta = parsed.likesDelta;
+          if (parsed.dislikesDelta === 1 || parsed.dislikesDelta === -1) dislikesDelta = parsed.dislikesDelta;
         } catch {}
-        const next = writeLikesCount(readLikesCount() + delta);
+        const cur = readLikesData();
+        const next = writeLikesData(cur.likes + likesDelta, cur.dislikes + dislikesDelta);
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ count: next }));
+        res.end(JSON.stringify(next));
       });
     } else if (req.method === "GET") {
       serveStatic(req, res);
