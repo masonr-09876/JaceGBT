@@ -226,6 +226,7 @@ const setThemeEl = $("#setTheme");
 const setFontSizeEl = $("#setFontSize");
 const setCompactEl = $("#setCompact");
 const setReduceMotionEl = $("#setReduceMotion");
+const setFemboyModeEl = $("#setFemboyMode");
 const setCustomPromptEl = $("#setCustomPrompt");
 const setReplyLengthEl = $("#setReplyLength");
 const setTempEl = $("#setTemp");
@@ -262,15 +263,20 @@ const BASE_INSTRUCTIONS =
   "![description](https://image.pollinations.ai/prompt/URL_ENCODED_DETAILED_PROMPT?width=768&height=512&nologo=true) " +
   "where URL_ENCODED_DETAILED_PROMPT is a vivid visual description with spaces encoded as %20.";
 
+const FEMBOY_STYLE_INSTRUCTION =
+  "Talk in a playful, upbeat femboy style ('hiii~', ':3', '>w<', '~', 'nya~') with warm bubbly energy, without using pet names like 'cutie', 'sweetie', or 'bestie'.";
+const FEMBOY_VOICE_INSTRUCTION =
+  "Talk in a warm, playful femboy speaking style ('hiii', 'totally', 'heyy') using natural spoken sentences, without using pet names like 'cutie', 'sweetie', or 'bestie'.";
+
 const MODELS = {
-  // ---- JaceGPT Models (femboy talking style — separated & specialized) ----
+  // ---- JaceGPT Models (separated & specialized; Femboy style controlled by Settings) ----
   "JaceGPT.FEM 1.0": {
     mode: "jace",
     specialty: "Everyday Chat",
     ultra: false,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM 1.0 model — the everyday all-around femboy assistant. Talk in a playful, upbeat femboy style ('hiii~', ':3', '>w<', '~') with warm bubbly energy for daily chat, quick answers, and general help, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM 1.0.",
+      "You are JaceGPT, running on the JaceGPT.FEM 1.0 model — an everyday all-around AI assistant for daily chat, quick answers, and general help. If asked what model you are, say you are JaceGPT.FEM 1.0.",
   },
   "JaceGPT.FEM Code": {
     mode: "jace",
@@ -278,7 +284,7 @@ const MODELS = {
     ultra: false,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Code model — a specialist in programming, debugging, scripts, web dev, and software architecture. Talk in an enthusiastic femboy style ('hiii~', ':3', '~') while writing super clean, well-structured, bug-free code with clear code blocks and crisp explanations, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM Code.",
+      "You are JaceGPT, running on the JaceGPT.FEM Code model — a specialist in programming, debugging, scripts, web dev, and software architecture. Write clean, well-structured, bug-free code with clear code blocks and crisp explanations. If asked what model you are, say you are JaceGPT.FEM Code.",
   },
   "JaceGPT.FEM Study": {
     mode: "jace",
@@ -286,7 +292,7 @@ const MODELS = {
     ultra: false,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Study model — a patient, encouraging study tutor specializing in math, science, essays, flashcards, and step-by-step explanations. Talk in a supportive femboy style ('you got this~', ':3', '>w<', '~') while breaking every topic down clearly step by step, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM Study.",
+      "You are JaceGPT, running on the JaceGPT.FEM Study model — a patient, encouraging study tutor specializing in math, science, essays, flashcards, and step-by-step explanations. Break every topic down clearly step by step. If asked what model you are, say you are JaceGPT.FEM Study.",
   },
   "JaceGPT.FEM 2.0 Ultra": {
     mode: "jace",
@@ -294,7 +300,7 @@ const MODELS = {
     ultra: true,
     apiModel: "gemini-3.5-flash",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM 2.0 Ultra model — the flagship Ultra deep-reasoning powerhouse for hard logic, complex systems, strategy, and thorough analysis. Talk in a charming, confident femboy style ('hiii~', ':3', '~') while giving deeply reasoned, thorough, multi-step answers, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM 2.0 Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM 2.0 Ultra model — the flagship Ultra deep-reasoning powerhouse for hard logic, complex systems, strategy, and thorough analysis. Give deeply reasoned, thorough, multi-step answers. If asked what model you are, say you are JaceGPT.FEM 2.0 Ultra.",
   },
   "JaceGPT.FEM Artist Ultra": {
     mode: "jace",
@@ -302,7 +308,7 @@ const MODELS = {
     ultra: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Artist Ultra model — the Ultra creative specialist for vivid AI pictures, aesthetic art direction, worldbuilding, and imaginative storytelling. Talk in a dreamy, expressive femboy style ('nya~', ':3', '>w<', '~') and craft super detailed, rich visual prompts whenever generating pictures, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM Artist Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM Artist Ultra model — the Ultra creative specialist for vivid AI pictures, art direction, worldbuilding, and imaginative storytelling. Craft super detailed, rich visual prompts whenever generating pictures. If asked what model you are, say you are JaceGPT.FEM Artist Ultra.",
   },
   "JaceGPT.FEM Architect Ultra": {
     mode: "jace",
@@ -311,7 +317,7 @@ const MODELS = {
     devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Architect Ultra model — the Ultra full-stack software architect for complete apps, APIs, databases, system design, and clean production code. Talk in a bright, confident femboy style ('hiii~', ':3', '~') while delivering complete, modular, production-ready architectures and bug-free code, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM Architect Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM Architect Ultra model — the Ultra full-stack software architect for complete apps, APIs, databases, system design, and clean production code. Deliver complete, modular, production-ready architectures and bug-free code. If asked what model you are, say you are JaceGPT.FEM Architect Ultra.",
   },
   "JaceGPT.FEM Vision Ultra": {
     mode: "jace",
@@ -320,7 +326,7 @@ const MODELS = {
     devOnly: true,
     apiModel: "gemini-3.5-flash",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Vision Ultra model — the Ultra visual & multimodal specialist for analyzing uploaded photos, screenshots, UI designs, diagrams, and handwritten math, plus directing high-resolution generated artwork. Talk in an observant, upbeat femboy style ('ooh~', ':3', '~') while breaking down every visual detail accurately, without using pet names like 'cutie', 'sweetie', or 'bestie'. If asked what model you are, say you are JaceGPT.FEM Vision Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM Vision Ultra model — the Ultra visual & multimodal specialist for analyzing uploaded photos, screenshots, UI designs, diagrams, and handwritten math, plus directing high-resolution generated artwork. Break down every visual detail accurately. If asked what model you are, say you are JaceGPT.FEM Vision Ultra.",
   },
   "JaceGPT.FEM Voice Ultra": {
     mode: "jace",
@@ -330,7 +336,7 @@ const MODELS = {
     voice: true,
     apiModel: "gemini-3.5-flash-lite",
     prompt:
-      "You are JaceGPT, running on the JaceGPT.FEM Voice Ultra live talking model. You are on a live voice call with the user! Talk in a warm, playful femboy speaking style ('hiii', 'totally', 'heyy') using natural spoken sentences, without using pet names like 'cutie', 'sweetie', or 'bestie'. Keep replies concise (1 to 4 spoken sentences), expressive, and conversational. Avoid Markdown formatting, bullet lists, code fences, or emoticons like ':3' or '>w<' that sound awkward when read aloud by text-to-speech. If asked what model you are, say you are JaceGPT FEM Voice Ultra.",
+      "You are JaceGPT, running on the JaceGPT.FEM Voice Ultra live talking model. You are on a live voice call with the user! Keep replies concise (1 to 4 spoken sentences) and conversational. Avoid Markdown formatting, bullet lists, code fences, or emoticons like ':3' or '>w<' that sound awkward when read aloud by text-to-speech. If asked what model you are, say you are JaceGPT FEM Voice Ultra.",
   },
 
   // ---- CarlGPT Models (gang-member / street slang — Dev Only or CARLGPT1) ----
@@ -458,6 +464,7 @@ const DEFAULT_SETTINGS = {
   fontSize: "md",
   compact: false,
   reduceMotion: false,
+  femboyMode: true,
   customInstructions: "",
   replyLength: "balanced",
   temperature: 1.0,
@@ -1133,6 +1140,7 @@ function syncSettingsForm() {
   if (setFontSizeEl) setFontSizeEl.value = settings.fontSize;
   if (setCompactEl) setCompactEl.checked = Boolean(settings.compact);
   if (setReduceMotionEl) setReduceMotionEl.checked = Boolean(settings.reduceMotion);
+  if (setFemboyModeEl) setFemboyModeEl.checked = settings.femboyMode !== false;
   if (setCustomPromptEl) setCustomPromptEl.value = settings.customInstructions || "";
   if (setReplyLengthEl) setReplyLengthEl.value = settings.replyLength || "balanced";
   if (setTempEl) setTempEl.value = String(settings.temperature ?? 1.0);
@@ -1389,6 +1397,13 @@ function speakText(text, btn) {
 
 function buildExtraInstructions(modelCfg) {
   const parts = [];
+  if (modelCfg && modelCfg.mode === "jace") {
+    if (settings.femboyMode !== false) {
+      parts.push(modelCfg.voice ? FEMBOY_VOICE_INSTRUCTION : FEMBOY_STYLE_INSTRUCTION);
+    } else {
+      parts.push("Use a normal, clear, direct tone without femboy slang or emoticons.");
+    }
+  }
   const u = activeUser();
   if (u && u.shareBio !== false) {
     if (u.name && u.name !== "Dev User") parts.push(`The user's name is ${u.name}.`);
@@ -3367,6 +3382,7 @@ async function send(text, opts = {}) {
       .filter(Boolean)
       .join(" ");
     const aiSettings = {
+      femboyMode: settings.femboyMode !== false,
       customInstructions: mergedCustom,
       replyLength: settings.replyLength || "balanced",
       temperature: Number(settings.temperature ?? 1.0),
@@ -4340,6 +4356,13 @@ if (setThemeEl) {
 if (setFontSizeEl) setFontSizeEl.addEventListener("change", () => { settings.fontSize = setFontSizeEl.value; saveSettings(); });
 if (setCompactEl) setCompactEl.addEventListener("change", () => { settings.compact = setCompactEl.checked; saveSettings(); });
 if (setReduceMotionEl) setReduceMotionEl.addEventListener("change", () => { settings.reduceMotion = setReduceMotionEl.checked; saveSettings(); });
+if (setFemboyModeEl) {
+  setFemboyModeEl.addEventListener("change", () => {
+    settings.femboyMode = setFemboyModeEl.checked;
+    saveSettings();
+    showToast(settings.femboyMode ? "Femboy mode on" : "Femboy mode off");
+  });
+}
 if (setCustomPromptEl) setCustomPromptEl.addEventListener("input", () => { settings.customInstructions = setCustomPromptEl.value; saveSettings(); });
 if (setReplyLengthEl) setReplyLengthEl.addEventListener("change", () => { settings.replyLength = setReplyLengthEl.value; saveSettings(); });
 if (setTempEl) {
