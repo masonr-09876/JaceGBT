@@ -1788,12 +1788,24 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
   overflow: hidden;
   margin-bottom: 12px;
 }
+.secret-frame-wrap.is-image {
+  aspect-ratio: auto;
+  height: min(62vh, 520px);
+}
 .secret-frame {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.secret-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #080808;
 }
 .secret-foot {
   display: flex;

@@ -211,6 +211,7 @@ const secretDoneBtn = $("#secretDoneBtn");
 const secretTitleEl = $("#secretTitle");
 const secretSubtitleEl = $("#secretSubtitle");
 const secretFrameEl = $("#secretFrame");
+const secretImageEl = $("#secretImage");
 const secretDirectLinkEl = $("#secretDirectLink");
 const secretCanvasEl = $("#secretCanvas");
 const settingsBtn = $("#settingsBtn");
@@ -3038,17 +3039,43 @@ function playSecretFanfare(notes = [523.25, 659.25, 783.99, 1046.5]) {
   } catch {}
 }
 
-function openSecretMedia({ title, subtitle, embedUrl, directUrl }) {
+function openSecretMedia({ title, subtitle, embedUrl, imageUrl, directUrl }) {
   if (!secretOverlayEl) return;
   if (secretTitleEl) secretTitleEl.textContent = title || "Secret Unlocked";
   if (secretSubtitleEl) secretSubtitleEl.textContent = subtitle || "";
-  if (secretFrameEl) secretFrameEl.src = embedUrl;
-  if (secretDirectLinkEl) secretDirectLinkEl.href = directUrl || embedUrl;
+  const wrap = secretFrameEl ? secretFrameEl.parentElement : null;
+  if (imageUrl) {
+    if (wrap) wrap.classList.add("is-image");
+    if (secretFrameEl) {
+      secretFrameEl.src = "about:blank";
+      secretFrameEl.hidden = true;
+    }
+    if (secretImageEl) {
+      secretImageEl.src = imageUrl;
+      secretImageEl.alt = title || "Secret";
+      secretImageEl.hidden = false;
+    }
+  } else {
+    if (wrap) wrap.classList.remove("is-image");
+    if (secretImageEl) {
+      secretImageEl.removeAttribute("src");
+      secretImageEl.hidden = true;
+    }
+    if (secretFrameEl) {
+      secretFrameEl.hidden = false;
+      secretFrameEl.src = embedUrl;
+    }
+  }
+  if (secretDirectLinkEl) secretDirectLinkEl.href = directUrl || imageUrl || embedUrl || "#";
   secretOverlayEl.hidden = false;
 }
 
 function closeSecretMedia() {
   if (secretFrameEl) secretFrameEl.src = "about:blank";
+  if (secretImageEl) {
+    secretImageEl.removeAttribute("src");
+    secretImageEl.hidden = true;
+  }
   if (secretOverlayEl) secretOverlayEl.hidden = true;
 }
 
@@ -3115,6 +3142,27 @@ function triggerKonamiSecret() {
 
 function handleHiddenSecret(rawText) {
   const code = (rawText || "").trim().toUpperCase();
+  const normalizedPhrase = code.replace(/[^A-Z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+  if (normalizedPhrase === "JACEGPT GIVE ME STRAIGHT TEETH" || normalizedPhrase === "JACEGBT GIVE ME STRAIGHT TEETH") {
+    const claimed = claimSecretToken("STRAIGHT_TEETH", 1);
+    playSecretFanfare();
+    openSecretMedia({
+      title: "JaceGPT give me straight teeth",
+      subtitle: claimed
+        ? "+1 Ultra token added to your balance."
+        : "Secret image unlocked.",
+      imageUrl: "secret-teeth.jpg",
+      directUrl: "secret-teeth.jpg",
+    });
+    showToast(claimed ? "Secret unlocked: +1 token" : "Secret unlocked");
+    return {
+      ok: true,
+      claimed,
+      message: claimed
+        ? `Secret unlocked: +1 token added (balance: ${formatTokens(tokens).toLowerCase()}).`
+        : "Secret unlocked.",
+    };
+  }
   if (code === "KEYS") {
     const claimed = claimSecretToken("KEYS", 1);
     openSecretMedia({
