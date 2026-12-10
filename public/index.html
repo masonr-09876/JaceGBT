@@ -52,39 +52,49 @@
 
       <div id="devPanel" class="dev-panel" hidden>
         <div class="dev-panel-head">
-          <span>Dev Mode</span>
+          <button type="button" id="devPanelToggleBtn" class="dev-collapse-btn" aria-expanded="true">
+            <span>Dev Mode</span>
+            <span id="devPanelArrow" class="dev-arrow">▾</span>
+          </button>
           <button type="button" id="exitDevBtn" class="dev-exit" title="Exit Dev Mode">Exit</button>
         </div>
-        <label class="dev-toggle">
-          <input type="checkbox" id="devUltraToggle" checked />
-          <span>Unlimited Ultra</span>
-        </label>
-        <label class="dev-toggle">
-          <input type="checkbox" id="devHudToggle" />
-          <span>Show Dev HUD</span>
-        </label>
-        <div class="dev-actions">
-          <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 token</button>
-          <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset</button>
-          <button type="button" id="devUsersBtn" class="dev-mini-btn">Users</button>
-          <button type="button" id="devConsoleBtn" class="dev-mini-btn">Console</button>
+        <div id="devPanelBody" class="dev-panel-body">
+          <label class="dev-toggle">
+            <input type="checkbox" id="devUltraToggle" checked />
+            <span>Unlimited Ultra</span>
+          </label>
+          <label class="dev-toggle">
+            <input type="checkbox" id="devHudToggle" />
+            <span>Show Dev HUD</span>
+          </label>
+          <div class="dev-actions">
+            <button type="button" id="devAddTokenBtn" class="dev-mini-btn">+1 token</button>
+            <button type="button" id="devResetTokensBtn" class="dev-mini-btn">Reset</button>
+            <button type="button" id="devUsersBtn" class="dev-mini-btn">Users</button>
+            <button type="button" id="devConsoleBtn" class="dev-mini-btn">Console</button>
+          </div>
         </div>
       </div>
 
-      <button type="button" id="profilesBtn" class="sidebar-btn" title="Browse public profiles">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Profiles</span>
-      </button>
-
-      <button type="button" id="settingsBtn" class="sidebar-btn" title="Settings (Ctrl+,)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Settings</span>
-      </button>
+      <div class="sidebar-dock">
+        <button type="button" id="profilesBtn" class="dock-btn" title="Public profiles">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Profiles</span>
+        </button>
+        <button type="button" id="sidebarVoiceBtn" class="dock-btn" title="Live Voice Ultra (1 token = 5 mins)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          <span>Voice</span>
+        </button>
+        <button type="button" id="settingsBtn" class="dock-btn" title="Settings (Ctrl+,)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </div>
 
       <button type="button" id="ultraBtn" class="ultra-card">
         <div class="ultra-card-top">
-          <span class="ultra-title">Ultra Plan</span>
-          <span class="wip-tag">WIP</span>
+          <span class="ultra-title">Ultra Hub</span>
+          <span class="wip-tag ultra-pill">WIP</span>
         </div>
         <span id="ultraSub" class="ultra-sub">0 tokens · 1 token per Ultra message</span>
       </button>
@@ -97,6 +107,11 @@
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <h1 id="chatTitle">JaceGPT</h1>
+      <button type="button" id="cmdPaletteBtn" class="cmd-trigger-btn" title="Command Palette (Ctrl+P)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Jump</span>
+        <kbd>Ctrl+P</kbd>
+      </button>
       <button type="button" id="tokenBadge" class="token-pill" title="Ultra Tokens (1 token = 1 Ultra message)">0 tokens</button>
       <div class="model-wrap">
         <select id="modelSelect" class="model-select" aria-label="Select model"></select>
@@ -123,6 +138,12 @@
           </div>
         </div>
         <div id="modelSpecialty" class="model-specialty"></div>
+        <div id="welcomeCats" class="welcome-cats" role="tablist" aria-label="Prompt categories">
+          <button type="button" class="cat-pill active" data-cat="all">Featured</button>
+          <button type="button" class="cat-pill" data-cat="code">Code</button>
+          <button type="button" class="cat-pill" data-cat="study">Study</button>
+          <button type="button" class="cat-pill" data-cat="creative">Creative &amp; Pics</button>
+        </div>
         <div class="suggestions" id="suggestions">
           <button>Explain quantum computing simply</button>
           <button>Write a Python script to rename files</button>
@@ -244,120 +265,138 @@
     <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <button type="button" id="closeSettingsModal" class="modal-close" aria-label="Close">✕</button>
       <h2 id="settingsModalTitle">Settings</h2>
-      <p class="modal-desc">Adjust appearance, writing preferences, voice, and saved data.</p>
+      <p class="modal-desc">Adjust appearance, AI behavior, voice, and saved data.</p>
+
+      <div class="modal-tabs ultra-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-set-tab="appearance">Appearance</button>
+        <button type="button" class="tab-btn" data-set-tab="behavior">AI &amp; Voice</button>
+        <button type="button" class="tab-btn" data-set-tab="data">Data</button>
+      </div>
 
       <div class="settings-scroll">
-        <section class="settings-group">
-          <h3>Appearance</h3>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Theme</div>
-              <div class="setting-hint">Standard themes + Ultra studio themes</div>
+        <div id="setTabAppearance" class="user-tab-pane">
+          <section class="settings-group">
+            <h3>Appearance</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Theme</div>
+                <div class="setting-hint">Standard themes + Ultra studio themes</div>
+              </div>
+              <select id="setTheme" class="setting-select">
+                <option value="dark">Dark</option>
+                <option value="midnight">Midnight</option>
+                <option value="light">Light</option>
+                <option value="obsidian">Obsidian Gold · Ultra</option>
+                <option value="paper">Warm Paper · Ultra</option>
+              </select>
             </div>
-            <select id="setTheme" class="setting-select">
-              <option value="dark">Dark</option>
-              <option value="midnight">Midnight</option>
-              <option value="light">Light</option>
-              <option value="obsidian">Obsidian Gold · Ultra</option>
-              <option value="paper">Warm Paper · Ultra</option>
-            </select>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Text size</div>
-              <div class="setting-hint">Font size inside conversations</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Text size</div>
+                <div class="setting-hint">Font size inside conversations</div>
+              </div>
+              <select id="setFontSize" class="setting-select">
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
+              </select>
             </div>
-            <select id="setFontSize" class="setting-select">
-              <option value="sm">Small</option>
-              <option value="md">Medium</option>
-              <option value="lg">Large</option>
-            </select>
-          </div>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Compact layout</div>
-              <div class="setting-hint">Tighter vertical spacing between messages</div>
-            </div>
-            <input type="checkbox" id="setCompact" />
-          </label>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Reduce motion</div>
-              <div class="setting-hint">Disable transitions and animations</div>
-            </div>
-            <input type="checkbox" id="setReduceMotion" />
-          </label>
-        </section>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Compact layout</div>
+                <div class="setting-hint">Tighter vertical spacing between messages</div>
+              </div>
+              <input type="checkbox" id="setCompact" />
+            </label>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Reduce motion</div>
+                <div class="setting-hint">Disable transitions and animations</div>
+              </div>
+              <input type="checkbox" id="setReduceMotion" />
+            </label>
+          </section>
+        </div>
 
-        <section class="settings-group">
-          <h3>Writing &amp; behavior</h3>
-          <div class="setting-col">
-            <label for="setCustomPrompt" class="setting-label">Custom instructions</label>
-            <div class="setting-hint">Anything you want remembered across replies</div>
-            <textarea id="setCustomPrompt" class="setting-textarea" rows="3" maxlength="800" placeholder="e.g. Call me Mason, keep explanations straightforward..."></textarea>
-          </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Reply length</div>
-              <div class="setting-hint">Short, balanced, or detailed answers</div>
+        <div id="setTabBehavior" class="user-tab-pane" hidden>
+          <section class="settings-group">
+            <h3>Writing &amp; behavior</h3>
+            <div class="setting-col">
+              <label for="setCustomPrompt" class="setting-label">Custom instructions</label>
+              <div class="setting-hint">Anything you want remembered across replies</div>
+              <textarea id="setCustomPrompt" class="setting-textarea" rows="3" maxlength="800" placeholder="e.g. Call me Mason, keep explanations straightforward..."></textarea>
             </div>
-            <select id="setReplyLength" class="setting-select">
-              <option value="short">Short</option>
-              <option value="balanced">Balanced</option>
-              <option value="detailed">Detailed</option>
-            </select>
-          </div>
-          <div class="setting-col">
-            <div class="setting-slider-head">
-              <label for="setTemp" class="setting-label">Temperature</label>
-              <span id="setTempVal" class="temp-pill">1.0</span>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Reply length</div>
+                <div class="setting-hint">Short, balanced, or detailed answers</div>
+              </div>
+              <select id="setReplyLength" class="setting-select">
+                <option value="short">Short</option>
+                <option value="balanced">Balanced</option>
+                <option value="detailed">Detailed</option>
+              </select>
             </div>
-            <input type="range" id="setTemp" min="0.2" max="1.6" step="0.1" value="1.0" />
-            <div class="slider-labels"><span>Focused</span><span>Balanced</span><span>Expressive</span></div>
-          </div>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Enter to send</div>
-              <div class="setting-hint">When off, Enter adds a new line and Ctrl+Enter sends</div>
+            <div class="setting-col">
+              <div class="setting-slider-head">
+                <label for="setTemp" class="setting-label">Temperature</label>
+                <span id="setTempVal" class="temp-pill">1.0</span>
+              </div>
+              <input type="range" id="setTemp" min="0.2" max="1.6" step="0.1" value="1.0" />
+              <div class="slider-labels"><span>Focused</span><span>Balanced</span><span>Expressive</span></div>
             </div>
-            <input type="checkbox" id="setEnterSend" checked />
-          </label>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Show starter prompts</div>
-              <div class="setting-hint">Show quick prompts on an empty chat</div>
-            </div>
-            <input type="checkbox" id="setSuggestions" checked />
-          </label>
-        </section>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Enter to send</div>
+                <div class="setting-hint">When off, Enter adds a new line and Ctrl+Enter sends</div>
+              </div>
+              <input type="checkbox" id="setEnterSend" checked />
+            </label>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Show starter prompts</div>
+                <div class="setting-hint">Show quick prompts on an empty chat</div>
+              </div>
+              <input type="checkbox" id="setSuggestions" checked />
+            </label>
+          </section>
 
-        <section class="settings-group">
-          <h3>Voice &amp; sound</h3>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Sound effects</div>
-              <div class="setting-hint">Quiet chime on send and reply</div>
-            </div>
-            <input type="checkbox" id="setSound" />
-          </label>
-          <label class="setting-row check-row">
-            <div>
-              <div class="setting-label">Read replies aloud</div>
-              <div class="setting-hint">Automatically speak answers using browser speech</div>
-            </div>
-            <input type="checkbox" id="setAutoRead" />
-          </label>
-        </section>
+          <section class="settings-group">
+            <h3>Voice &amp; sound</h3>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Sound effects</div>
+                <div class="setting-hint">Quiet chime on send and reply</div>
+              </div>
+              <input type="checkbox" id="setSound" />
+            </label>
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Read replies aloud</div>
+                <div class="setting-hint">Automatically speak answers using browser speech</div>
+              </div>
+              <input type="checkbox" id="setAutoRead" />
+            </label>
+          </section>
+        </div>
 
-        <section class="settings-group">
-          <h3>Data &amp; shortcuts</h3>
-          <div class="setting-hint shortcuts-hint"><kbd>Ctrl+K</kbd> New chat · <kbd>Ctrl+,</kbd> Settings · <kbd>Esc</kbd> Close</div>
-          <div class="data-actions">
-            <button type="button" id="exportChatsBtn" class="data-btn">Export JSON</button>
-            <button type="button" id="resetSettingsBtn" class="data-btn">Reset settings</button>
-            <button type="button" id="clearChatsBtn" class="data-btn danger-btn">Clear chats</button>
-          </div>
-        </section>
+        <div id="setTabData" class="user-tab-pane" hidden>
+          <section class="settings-group">
+            <h3>Keyboard shortcuts</h3>
+            <div class="setting-hint shortcuts-hint">
+              <kbd>Ctrl+P</kbd> Command palette · <kbd>Ctrl+K</kbd> New chat · <kbd>Ctrl+,</kbd> Settings · <kbd>Esc</kbd> Close
+            </div>
+          </section>
+
+          <section class="settings-group">
+            <h3>Saved data</h3>
+            <div class="data-actions">
+              <button type="button" id="exportChatsBtn" class="data-btn">Export JSON</button>
+              <button type="button" id="resetSettingsBtn" class="data-btn">Reset settings</button>
+              <button type="button" id="clearChatsBtn" class="data-btn danger-btn">Clear chats</button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </div>
@@ -770,6 +809,17 @@
           <span>Hands-free</span>
         </label>
       </div>
+    </div>
+  </div>
+
+  <div id="cmdModal" class="modal-backdrop" hidden>
+    <div class="modal cmd-modal" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="cmd-head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmdInput" class="cmd-input" type="text" placeholder="Jump to a model, chat, or action..." autocomplete="off" />
+        <kbd class="cmd-esc">Esc</kbd>
+      </div>
+      <div id="cmdList" class="cmd-list"></div>
     </div>
   </div>
 

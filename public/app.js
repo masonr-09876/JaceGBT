@@ -194,10 +194,21 @@ const redeemInput = $("#redeemInput");
 const redeemFeedbackEl = $("#redeemFeedback");
 const ultraDevNotice = $("#ultraDevNotice");
 const chatSearchEl = $("#chatSearch");
+const devPanelToggleBtn = $("#devPanelToggleBtn");
+const devPanelBodyEl = $("#devPanelBody");
+const sidebarVoiceBtn = $("#sidebarVoiceBtn");
+const cmdPaletteBtn = $("#cmdPaletteBtn");
+const cmdModal = $("#cmdModal");
+const cmdInputEl = $("#cmdInput");
+const cmdListEl = $("#cmdList");
 const settingsBtn = $("#settingsBtn");
 const topSettingsBtn = $("#topSettingsBtn");
 const settingsModal = $("#settingsModal");
 const closeSettingsModalBtn = $("#closeSettingsModal");
+const setTabBtns = document.querySelectorAll("[data-set-tab]");
+const setTabAppearanceEl = $("#setTabAppearance");
+const setTabBehaviorEl = $("#setTabBehavior");
+const setTabDataEl = $("#setTabData");
 const setThemeEl = $("#setTheme");
 const setFontSizeEl = $("#setFontSize");
 const setCompactEl = $("#setCompact");
@@ -1092,13 +1103,152 @@ function saveSettings() {
   applySettings();
 }
 
-function openSettingsModal() {
+function setSettingsTab(tab = "appearance") {
+  setTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.setTab === tab));
+  if (setTabAppearanceEl) setTabAppearanceEl.hidden = tab !== "appearance";
+  if (setTabBehaviorEl) setTabBehaviorEl.hidden = tab !== "behavior";
+  if (setTabDataEl) setTabDataEl.hidden = tab !== "data";
+}
+
+function openSettingsModal(tab = "appearance") {
   if (!settingsModal) return;
   syncSettingsForm();
+  setSettingsTab(tab);
   settingsModal.hidden = false;
 }
 function closeSettingsModal() {
   if (settingsModal) settingsModal.hidden = true;
+}
+
+// ---------- Command Palette (Ctrl+P) ----------
+let cmdItems = [];
+let cmdSel = 0;
+
+function buildCommandItems() {
+  const items = [];
+  items.push({ group: "Actions", label: "New chat", sub: "Ctrl+K", run: () => newChat() });
+  items.push({ group: "Actions", label: "Start Live Voice Ultra call", sub: "1 tok / 5m", run: () => openVoiceModal(false) });
+  items.push({ group: "Actions", label: "Open Ultra Hub & Token Vault", sub: "Ultra", run: () => openUltraModal(null, "overview") });
+  items.push({ group: "Actions", label: "Browse Public Profiles", sub: "Profiles", run: () => openUserModal("directory") });
+  items.push({ group: "Actions", label: "Open Settings", sub: "Ctrl+,", run: () => openSettingsModal("appearance") });
+  if (hasCarlAccess()) {
+    items.push({
+      group: "Actions",
+      label: currentMode === "carl" ? "Switch to JaceGPT mode" : "Switch to CarlGPT mode",
+      sub: "Mode",
+      run: () => setMode(currentMode === "carl" ? "jace" : "carl"),
+    });
+  }
+  if (devMode) {
+    items.push({ group: "Dev", label: "Open Dev Console", sub: "Ctrl+Shift+D", run: () => openDevModal("inspector") });
+    items.push({ group: "Dev", label: "Manage Dev Users", sub: "Dev", run: () => openUserModal("directory") });
+    items.push({
+      group: "Dev",
+      label: devHudEnabled ? "Hide Dev HUD" : "Show Dev HUD",
+      sub: "HUD",
+      run: () => {
+        devHudEnabled = !devHudEnabled;
+        saveDevConfig();
+        syncAccessUI();
+      },
+    });
+  }
+
+  // Models (filtered by Carl access)
+  const canCarl = hasCarlAccess();
+  for (const [name, cfg] of Object.entries(MODELS)) {
+    if (cfg.mode === "carl" && !canCarl) continue;
+    items.push({
+      group: cfg.voice ? "Voice Models" : cfg.ultra ? "Ultra Models" : "Standard Models",
+      label: name,
+      sub: cfg.specialty,
+      run: () => {
+        if (cfg.ultra && !canUseUltra() && !(cfg.voice && hasActiveVoiceSession())) {
+          openUltraModal(name, "vault");
+          return;
+        }
+        if (cfg.mode !== currentMode) setMode(cfg.mode);
+        activeModelName = name;
+        if (modelSelect) modelSelect.value = name;
+        try {
+          localStorage.setItem(MODEL_KEY, activeModelName);
+        } catch {}
+        updateSpecialtyBadge();
+        syncUltraBar();
+        updateDevHud();
+        if (cfg.voice) openVoiceModal(false);
+        else showToast(`Switched to ${name}`);
+      },
+    });
+  }
+
+  // Saved chats (top 12)
+  for (const c of chats.slice(0, 12)) {
+    items.push({
+      group: "Chats",
+      label: c.title || "Untitled chat",
+      sub: `${(c.messages || []).length} msgs`,
+      run: () => openChat(c.id),
+    });
+  }
+
+  return items;
+}
+
+function renderCmdList() {
+  if (!cmdListEl) return;
+  const q = (cmdInputEl?.value || "").trim().toLowerCase();
+  const all = buildCommandItems();
+  cmdItems = q
+    ? all.filter((it) => it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.group.toLowerCase().includes(q))
+    : all;
+  if (cmdSel >= cmdItems.length) cmdSel = 0;
+  cmdListEl.innerHTML = "";
+  if (!cmdItems.length) {
+    const empty = document.createElement("div");
+    empty.className = "setting-hint";
+    empty.style.padding = "14px";
+    empty.textContent = "No matching commands, models, or chats.";
+    cmdListEl.appendChild(empty);
+    return;
+  }
+  let lastGroup = "";
+  cmdItems.forEach((it, idx) => {
+    if (it.group !== lastGroup) {
+      lastGroup = it.group;
+      const g = document.createElement("div");
+      g.className = "cmd-group";
+      g.textContent = it.group;
+      cmdListEl.appendChild(g);
+    }
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cmd-item" + (idx === cmdSel ? " selected" : "");
+    btn.innerHTML = `<span></span><span class="cmd-item-sub"></span>`;
+    btn.querySelector("span").textContent = it.label;
+    btn.querySelector(".cmd-item-sub").textContent = it.sub;
+    btn.onmouseenter = () => {
+      cmdSel = idx;
+      cmdListEl.querySelectorAll(".cmd-item").forEach((el, i) => el.classList.toggle("selected", i === idx));
+    };
+    btn.onclick = () => {
+      closeCmdPalette();
+      it.run();
+    };
+    cmdListEl.appendChild(btn);
+  });
+}
+
+function openCmdPalette() {
+  if (!cmdModal) return;
+  cmdSel = 0;
+  if (cmdInputEl) cmdInputEl.value = "";
+  renderCmdList();
+  cmdModal.hidden = false;
+  setTimeout(() => cmdInputEl && cmdInputEl.focus(), 20);
+}
+function closeCmdPalette() {
+  if (cmdModal) cmdModal.hidden = true;
 }
 
 function playSound(kind) {
@@ -2183,19 +2333,31 @@ function populateModelSelect() {
   const voiceRem = getVoiceSessionEnd() - Date.now();
   modelSelect.innerHTML = "";
 
-  for (const [name, cfg] of entries) {
-    const opt = document.createElement("option");
-    opt.value = name;
-    if (cfg.voice) {
-      const badge = unlimited ? "∞ Ultra" : voiceRem > 0 ? `${formatVoiceTime(voiceRem)} left` : tokens > 0 ? "1 tok / 5m" : "Locked";
-      opt.textContent = `${name} (${badge})`;
-    } else if (cfg.ultra) {
-      const badge = unlimited ? "Ultra" : tokens > 0 ? "1 token" : "Locked";
-      opt.textContent = `${name} (${badge})`;
-    } else {
-      opt.textContent = `${name} · ${cfg.specialty}`;
+  const groups = [
+    { label: "Standard", list: entries.filter(([, cfg]) => !cfg.ultra) },
+    { label: "Ultra", list: entries.filter(([, cfg]) => cfg.ultra && !cfg.voice) },
+    { label: "Live Voice · Ultra", list: entries.filter(([, cfg]) => cfg.voice) },
+  ];
+
+  for (const g of groups) {
+    if (!g.list.length) continue;
+    const og = document.createElement("optgroup");
+    og.label = g.label;
+    for (const [name, cfg] of g.list) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      if (cfg.voice) {
+        const badge = unlimited ? "∞ Ultra" : voiceRem > 0 ? `${formatVoiceTime(voiceRem)} left` : tokens > 0 ? "1 tok / 5m" : "Locked";
+        opt.textContent = `${name} (${badge})`;
+      } else if (cfg.ultra) {
+        const badge = unlimited ? "Ultra" : tokens > 0 ? "1 token" : "Locked";
+        opt.textContent = `${name} (${badge})`;
+      } else {
+        opt.textContent = `${name} · ${cfg.specialty}`;
+      }
+      og.appendChild(opt);
     }
-    modelSelect.appendChild(opt);
+    modelSelect.appendChild(og);
   }
 
   const currentCfg = MODELS[activeModelName];
@@ -2230,6 +2392,78 @@ function syncAccessUI() {
   updateDevHud();
 }
 
+const WELCOME_PROMPT_CATS = {
+  jace: {
+    all: [
+      "Explain quantum computing simply",
+      "Write a Python script to rename files",
+      "Help me solve 3x + 7 = 22 step by step",
+      "Draw a neon cyberpunk dragon",
+    ],
+    code: [
+      "Build a responsive navbar in HTML and CSS",
+      "Write a Python script to rename files",
+      "Explain async/await vs Promises in JavaScript",
+      "Debug why my fetch() returns a CORS error",
+    ],
+    study: [
+      "Help me solve 3x + 7 = 22 step by step",
+      "Make 5 flashcards about photosynthesis",
+      "Explain the causes of World War I simply",
+      "Quiz me on basic chemistry formulas",
+    ],
+    creative: [
+      "Draw a neon cyberpunk dragon",
+      "Draw a cozy rain-soaked Tokyo cafe at night",
+      "Write a short cozy sci-fi story opening",
+      "Give me 5 unique aesthetic username ideas",
+    ],
+  },
+  carl: {
+    all: [
+      "Break down how crypto works",
+      "Write a Python script to rename files",
+      "Give me 5 practical side hustle ideas",
+      "Draw a lowrider in neon rain",
+    ],
+    code: [
+      "Write a Python script to rename files",
+      "Build a fast Discord bot starter in Node.js",
+      "Explain SQL vs NoSQL like a real one",
+      "Optimize a slow JavaScript loop",
+    ],
+    study: [
+      "Break down how compound interest works",
+      "Explain supply and demand with real examples",
+      "Help me outline a 5-paragraph essay fast",
+      "Summarize the basics of personal finance",
+    ],
+    creative: [
+      "Draw a lowrider in neon rain",
+      "Write an 8-bar hip-hop verse about grinding",
+      "Draw a futuristic penthouse overlooking the city",
+      "Pitch a streetwear brand concept & logo idea",
+    ],
+  },
+};
+let activeWelcomeCat = "all";
+
+function renderWelcomeSuggestions() {
+  const sug = $("#suggestions");
+  if (!sug) return;
+  const set = WELCOME_PROMPT_CATS[currentMode] || WELCOME_PROMPT_CATS.jace;
+  const list = set[activeWelcomeCat] || set.all;
+  sug.innerHTML = list.map((s) => `<button>${escapeHTML(s)}</button>`).join("");
+  document.querySelectorAll("#welcomeCats .cat-pill").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cat === activeWelcomeCat);
+    b.onclick = () => {
+      activeWelcomeCat = b.dataset.cat || "all";
+      renderWelcomeSuggestions();
+    };
+  });
+  bindWelcome();
+}
+
 function updateWelcomeForMode() {
   const welcomeEl = $("#welcome");
   if (!welcomeEl) return;
@@ -2243,11 +2477,9 @@ function updateWelcomeForMode() {
   const wSub = $("#welcomeSub");
   if (wTitle) wTitle.innerHTML = ui.welcomeHTML;
   if (wSub) wSub.textContent = ui.welcomeSub;
-  const sug = $("#suggestions");
-  if (sug) {
-    sug.innerHTML = ui.suggestions.map((s) => `<button>${escapeHTML(s)}</button>`).join("");
-    bindWelcome();
-  }
+  const cats = $("#welcomeCats");
+  if (cats) cats.hidden = !settings.showSuggestions;
+  renderWelcomeSuggestions();
   updateSpecialtyBadge();
 }
 
@@ -2416,19 +2648,69 @@ function renderHistory() {
           (c.messages || []).some((m) => (m.text || "").toLowerCase().includes(q))
       )
     : chats;
-  for (const c of list) {
-    const item = document.createElement("div");
-    item.className = "hist-item" + (c.id === currentId ? " active" : "");
-    item.innerHTML = `<span></span><button class="del" title="Delete">✕</button>`;
-    item.querySelector("span").textContent = c.title;
-    item.onclick = () => openChat(c.id);
-    item.querySelector(".del").onclick = (e) => {
-      e.stopPropagation();
-      chats = chats.filter((x) => x.id !== c.id);
-      save();
-      if (c.id === currentId) newChat(); else renderHistory();
-    };
-    historyEl.appendChild(item);
+
+  if (!list.length) return;
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const todayMs = startOfToday.getTime();
+
+  const pinned = list.filter((c) => c.pinned);
+  const today = list.filter((c) => !c.pinned && (c.updatedAt || parseInt(c.id, 36) || 0) >= todayMs);
+  const earlier = list.filter((c) => !c.pinned && (c.updatedAt || parseInt(c.id, 36) || 0) < todayMs);
+
+  const sections = [
+    { label: "Pinned", items: pinned },
+    { label: "Today", items: today },
+    { label: "Earlier", items: earlier },
+  ];
+
+  for (const sec of sections) {
+    if (!sec.items.length) continue;
+    const head = document.createElement("div");
+    head.className = "hist-group-label";
+    head.textContent = sec.label;
+    historyEl.appendChild(head);
+
+    for (const c of sec.items) {
+      const item = document.createElement("div");
+      item.className = "hist-item" + (c.id === currentId ? " active" : "");
+      item.innerHTML =
+        (c.pinned ? '<span class="hist-pin-dot" title="Pinned">•</span>' : "") +
+        `<span class="hist-title"></span>` +
+        `<div class="hist-actions">` +
+          `<button type="button" class="hist-act pin${c.pinned ? " pinned" : ""}" title="${c.pinned ? "Unpin" : "Pin"}">★</button>` +
+          `<button type="button" class="hist-act ren" title="Rename">✎</button>` +
+          `<button type="button" class="hist-act del" title="Delete">✕</button>` +
+        `</div>`;
+      item.querySelector(".hist-title").textContent = c.title || "Untitled chat";
+      item.onclick = () => openChat(c.id);
+      item.querySelector(".pin").onclick = (e) => {
+        e.stopPropagation();
+        c.pinned = !c.pinned;
+        save();
+        renderHistory();
+        showToast(c.pinned ? "Chat pinned" : "Chat unpinned");
+      };
+      item.querySelector(".ren").onclick = (e) => {
+        e.stopPropagation();
+        const next = prompt("Rename chat:", c.title || "");
+        if (next && next.trim()) {
+          c.title = next.trim().slice(0, 60);
+          if (c.id === currentId && titleEl) titleEl.textContent = c.title;
+          save();
+          renderHistory();
+        }
+      };
+      item.querySelector(".del").onclick = (e) => {
+        e.stopPropagation();
+        chats = chats.filter((x) => x.id !== c.id);
+        save();
+        if (c.id === currentId) newChat();
+        else renderHistory();
+      };
+      historyEl.appendChild(item);
+    }
   }
 }
 
@@ -3724,8 +4006,58 @@ if (clearChatsBtn) {
   });
 }
 
+if (devPanelToggleBtn && devPanelBodyEl) {
+  devPanelToggleBtn.addEventListener("click", () => {
+    const collapsed = !devPanelBodyEl.hidden;
+    devPanelBodyEl.hidden = collapsed;
+    devPanelToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+  });
+}
+if (sidebarVoiceBtn) sidebarVoiceBtn.addEventListener("click", () => openVoiceModal(false));
+setTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setSettingsTab(btn.dataset.setTab));
+});
+
+if (cmdPaletteBtn) cmdPaletteBtn.addEventListener("click", openCmdPalette);
+if (cmdModal) {
+  cmdModal.addEventListener("click", (e) => {
+    if (e.target === cmdModal) closeCmdPalette();
+  });
+}
+if (cmdInputEl) {
+  cmdInputEl.addEventListener("input", () => {
+    cmdSel = 0;
+    renderCmdList();
+  });
+  cmdInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (cmdItems.length) {
+        cmdSel = (cmdSel + 1) % cmdItems.length;
+        renderCmdList();
+        cmdListEl?.querySelector(".cmd-item.selected")?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (cmdItems.length) {
+        cmdSel = (cmdSel - 1 + cmdItems.length) % cmdItems.length;
+        renderCmdList();
+        cmdListEl?.querySelector(".cmd-item.selected")?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const picked = cmdItems[cmdSel];
+      if (picked) {
+        closeCmdPalette();
+        picked.run();
+      }
+    }
+  });
+}
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (cmdModal && !cmdModal.hidden) closeCmdPalette();
     if (voiceModal && !voiceModal.hidden) closeVoiceModal();
     if (publicProfileModal && !publicProfileModal.hidden) closePublicProfileModal();
     if (ultraModal && !ultraModal.hidden) closeUltraModal();
@@ -3733,6 +4065,10 @@ document.addEventListener("keydown", (e) => {
     if (userModal && !userModal.hidden) closeUserModal();
     if (authModal && !authModal.hidden) closeAuthModal();
     if (devModal && !devModal.hidden) closeDevModal();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+    e.preventDefault();
+    if (cmdModal && cmdModal.hidden) openCmdPalette();
+    else closeCmdPalette();
   } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {
     if (devMode) {
       e.preventDefault();
