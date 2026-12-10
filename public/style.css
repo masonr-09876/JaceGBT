@@ -1422,6 +1422,25 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 }
 .dev-log-meta { color: var(--muted); font-size: 11px; margin-top: 3px; word-break: break-word; }
 
+/* Public Profile Viewer */
+.public-card-modal { max-width: 440px; }
+.pub-header { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; }
+.pub-meta { min-width: 0; flex: 1; }
+.pub-meta h2 { margin: 0 0 2px; font-size: 28px; padding-right: 0; }
+.pub-handle { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.pub-bio {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* Toasts */
 .toast-stack {
   position: fixed;

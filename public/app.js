@@ -64,6 +64,7 @@ const authPromptEl = $("#authPrompt");
 const openSignupBtn = $("#openSignupBtn");
 const openLoginBtn = $("#openLoginBtn");
 const topAuthBtn = $("#topAuthBtn");
+const profilesBtn = $("#profilesBtn");
 const userCardEl = $("#userCard");
 const userCardAvatarEl = $("#userCardAvatar");
 const userCardNameEl = $("#userCardName");
@@ -75,9 +76,14 @@ const userModalDevBadgeEl = $("#userModalDevBadge");
 const userModalTitleEl = $("#userModalTitle");
 const userModalDescEl = $("#userModalDesc");
 const userModalTabsEl = $("#userModalTabs");
+const userTabProfileBtn = $("#userTabProfileBtn");
+const userTabDirBtn = $("#userTabDirBtn");
 const userTabBtns = document.querySelectorAll("[data-user-tab]");
 const userTabProfileEl = $("#userTabProfile");
 const userTabDirectoryEl = $("#userTabDirectory");
+const guestProfileBannerEl = $("#guestProfileBanner");
+const guestSignupFromProfileBtn = $("#guestSignupFromProfileBtn");
+const signedInProfileBodyEl = $("#signedInProfileBody");
 const userCountBadgeEl = $("#userCountBadge");
 const profileAvatarPreviewEl = $("#profileAvatarPreview");
 const userAvatarInput = $("#userAvatarInput");
@@ -92,6 +98,9 @@ const userNameInput = $("#userNameInput");
 const userHandleInput = $("#userHandleInput");
 const userEmailInput = $("#userEmailInput");
 const userBioInput = $("#userBioInput");
+const userPublicCheck = $("#userPublicCheck");
+const copyProfileLinkBtn = $("#copyProfileLinkBtn");
+const previewPublicBtn = $("#previewPublicBtn");
 const userShareBioEl = $("#userShareBio");
 const userDevPermsSection = $("#userDevPermsSection");
 const userPlanSelect = $("#userPlanSelect");
@@ -102,13 +111,28 @@ const userTokPlus = $("#userTokPlus");
 const userTokPlus5 = $("#userTokPlus5");
 const switchAccountBtn = $("#switchAccountBtn");
 const signOutBtn = $("#signOutBtn");
+const devCreateUserSection = $("#devCreateUserSection");
 const createUserForm = $("#createUserForm");
 const newUserNameEl = $("#newUserName");
 const newUserHandleEl = $("#newUserHandle");
 const newUserEmailEl = $("#newUserEmail");
 const newUserPlanEl = $("#newUserPlan");
 const newUserTokensEl = $("#newUserTokens");
+const userDirHeadingEl = $("#userDirHeading");
+const profileSearchInput = $("#profileSearchInput");
 const userListEl = $("#userList");
+const publicProfileModal = $("#publicProfileModal");
+const closePublicProfileModalBtn = $("#closePublicProfileModal");
+const pubPlanBadgeEl = $("#pubPlanBadge");
+const pubAvatarEl = $("#pubAvatar");
+const pubNameEl = $("#pubName");
+const pubHandleEl = $("#pubHandle");
+const pubBioEl = $("#pubBio");
+const pubStatMsgsEl = $("#pubStatMsgs");
+const pubStatJoinedEl = $("#pubStatJoined");
+const pubStatStatusEl = $("#pubStatStatus");
+const pubCopyLinkBtn = $("#pubCopyLinkBtn");
+const pubSaveBtn = $("#pubSaveBtn");
 const authModal = $("#authModal");
 const closeAuthModalBtn = $("#closeAuthModal");
 const authModalTitleEl = $("#authModalTitle");
@@ -600,28 +624,223 @@ function renderUserCard() {
   if (userCardDevTagEl) userCardDevTagEl.hidden = !devMode;
 }
 
+const SAVED_PROFILES_KEY = "jacegbt.savedPublicProfiles";
+let savedPublicProfiles = [];
+try {
+  const parsedPub = JSON.parse(localStorage.getItem(SAVED_PROFILES_KEY) || "[]");
+  if (Array.isArray(parsedPub)) savedPublicProfiles = parsedPub;
+} catch {}
+
+const OFFICIAL_PUBLIC_PROFILES = [
+  {
+    id: "pub_jace_official",
+    name: "JaceGPT",
+    handle: "@jacegpt",
+    bio: "Official JaceGPT profile — everyday chat, coding, homework, and AI pictures.",
+    avatarColor: "#8b4f61",
+    avatarImg: "logo.png",
+    plan: "ultra",
+    messagesSent: 0,
+    createdAt: Date.UTC(2026, 0, 1),
+    isPublic: true,
+    official: true,
+  },
+];
+
+let viewingPublicProfile = null;
+
+function savePublicDirectory() {
+  try {
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(savedPublicProfiles));
+  } catch {}
+}
+
+function toSafePublicProfile(u) {
+  return {
+    id: u.id || "pub_" + Date.now().toString(36),
+    name: String(u.name || "User").slice(0, 32),
+    handle: String(u.handle || "@user").slice(0, 24),
+    bio: String(u.bio || "").slice(0, 240),
+    avatarColor: u.avatarColor || "#4a443e",
+    avatarImg: u.avatarImg || "",
+    plan: u.plan === "dev" ? "dev" : u.plan === "ultra" ? "ultra" : "free",
+    messagesSent: Math.max(0, Number(u.messagesSent) || 0),
+    createdAt: Number(u.createdAt) || Date.now(),
+    isPublic: u.isPublic !== false,
+    official: Boolean(u.official),
+  };
+}
+
+function encodePublicProfileParam(profile) {
+  const payload = {
+    n: String(profile.name || "User").slice(0, 32),
+    h: String(profile.handle || "@user").slice(0, 24),
+    b: String(profile.bio || "").slice(0, 240),
+    c: String(profile.avatarColor || "#4a443e").slice(0, 16),
+    p: profile.plan === "dev" ? "dev" : profile.plan === "ultra" ? "ultra" : "free",
+    m: Math.max(0, Number(profile.messagesSent) || 0),
+    t: Number(profile.createdAt) || Date.now(),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodePublicProfileParam(token) {
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+    const bin = atob(b64 + pad);
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    const obj = JSON.parse(new TextDecoder().decode(bytes));
+    if (!obj || typeof obj !== "object" || !obj.n) return null;
+    return toSafePublicProfile({
+      id: "shared_" + (obj.h || obj.n).toLowerCase().replace(/[^a-z0-9]/g, ""),
+      name: obj.n,
+      handle: obj.h,
+      bio: obj.b,
+      avatarColor: obj.c,
+      avatarImg: "",
+      plan: obj.p,
+      messagesSent: obj.m,
+      createdAt: obj.t,
+      isPublic: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function buildPublicProfileUrl(profile) {
+  const base = `${location.origin}${location.pathname}`;
+  return `${base}?profile=${encodeURIComponent(encodePublicProfileParam(profile))}`;
+}
+
+function formatJoinedDate(ts) {
+  try {
+    return new Date(ts || Date.now()).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  } catch {
+    return "—";
+  }
+}
+
+function openPublicProfileModal(profile, allowSave = false) {
+  if (!publicProfileModal || !profile) return;
+  const safe = toSafePublicProfile(profile);
+  viewingPublicProfile = safe;
+  renderAvatarInto(pubAvatarEl, safe);
+  if (pubNameEl) pubNameEl.textContent = safe.name;
+  if (pubHandleEl) pubHandleEl.textContent = safe.handle;
+  if (pubBioEl) pubBioEl.textContent = safe.bio.trim() ? safe.bio : "No bio yet.";
+  const planLabel = safe.plan === "dev" ? "Dev" : safe.plan === "ultra" ? "Ultra" : "Free";
+  if (pubPlanBadgeEl) {
+    pubPlanBadgeEl.textContent = safe.official ? "Official" : planLabel;
+    pubPlanBadgeEl.classList.toggle("ultra-pill", safe.plan === "ultra" || safe.official);
+  }
+  if (pubStatMsgsEl) pubStatMsgsEl.textContent = String(safe.messagesSent);
+  if (pubStatJoinedEl) pubStatJoinedEl.textContent = formatJoinedDate(safe.createdAt);
+  if (pubStatStatusEl) pubStatStatusEl.textContent = safe.isPublic ? "Public" : "Private";
+  if (pubSaveBtn) {
+    const alreadyKnown =
+      safe.official ||
+      users.some((u) => (u.handle || "").toLowerCase() === safe.handle.toLowerCase()) ||
+      savedPublicProfiles.some((p) => (p.handle || "").toLowerCase() === safe.handle.toLowerCase());
+    pubSaveBtn.hidden = !allowSave || alreadyKnown;
+  }
+  publicProfileModal.hidden = false;
+}
+
+function closePublicProfileModal() {
+  if (publicProfileModal) publicProfileModal.hidden = true;
+}
+
+function getDirectoryProfiles() {
+  const list = [];
+  const seen = new Set();
+  for (const u of users) {
+    if (!devMode && u.isPublic === false) continue;
+    seen.add((u.handle || "").toLowerCase());
+    list.push({ ...u, _source: "local" });
+  }
+  for (const p of savedPublicProfiles) {
+    const key = (p.handle || "").toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({ ...p, _source: "saved" });
+  }
+  for (const p of OFFICIAL_PUBLIC_PROFILES) {
+    const key = (p.handle || "").toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({ ...p, _source: "official" });
+  }
+  return list;
+}
+
 function renderUserDirectory() {
   if (!userListEl) return;
-  if (userCountBadgeEl) userCountBadgeEl.textContent = String(users.length);
+  const all = getDirectoryProfiles();
+  if (userCountBadgeEl) userCountBadgeEl.textContent = String(all.length);
+  const q = (profileSearchInput?.value || "").trim().toLowerCase();
+  const filtered = q
+    ? all.filter(
+        (u) =>
+          (u.name || "").toLowerCase().includes(q) ||
+          (u.handle || "").toLowerCase().includes(q) ||
+          (u.bio || "").toLowerCase().includes(q)
+      )
+    : all;
+
   userListEl.innerHTML = "";
-  for (const u of users) {
-    const isAct = u.id === activeUserId;
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "setting-hint";
+    empty.textContent = q ? "No public profiles match your search." : "No public profiles yet.";
+    userListEl.appendChild(empty);
+    return;
+  }
+
+  for (const u of filtered) {
+    const isAct = u._source === "local" && u.id === activeUserId;
+    const isPrivate = u._source === "local" && u.isPublic === false;
     const row = document.createElement("div");
     row.className = "user-row" + (isAct ? " active" : "");
     const planLabel = u.plan === "dev" ? "Dev" : u.plan === "ultra" ? "Ultra" : "Free";
+    const badges = [
+      isAct ? '<span class="wip-tag">You</span>' : "",
+      u.official ? '<span class="wip-tag">Official</span>' : "",
+      isPrivate ? '<span class="wip-tag">Private</span>' : "",
+    ]
+      .filter(Boolean)
+      .join("");
     row.innerHTML =
       `<div class="user-avatar"></div>` +
       `<div class="user-row-info">` +
-        `<div class="user-row-name"><span></span>${isAct ? '<span class="wip-tag">Active</span>' : ""}</div>` +
+        `<div class="user-row-name"><span></span>${badges}</div>` +
         `<div class="user-row-sub"></div>` +
       `</div>` +
       `<div class="user-row-actions"></div>`;
     renderAvatarInto(row.querySelector(".user-avatar"), u);
     row.querySelector(".user-row-name span").textContent = u.name || "User";
-    const idLabel = u.email || u.handle || "@user";
-    row.querySelector(".user-row-sub").textContent = `${idLabel} · ${planLabel} · ${u.tokens || 0} tok · ${(u.chats || []).length} chats`;
+    const subParts = [u.handle || "@user", planLabel];
+    if (devMode && u._source === "local") {
+      if (u.email) subParts.push(u.email);
+      subParts.push(`${u.tokens || 0} tok`, `${(u.chats || []).length} chats`);
+    } else if (u.bio && u.bio.trim()) {
+      subParts.push(u.bio.trim().slice(0, 48));
+    }
+    row.querySelector(".user-row-sub").textContent = subParts.join(" · ");
+
     const acts = row.querySelector(".user-row-actions");
-    if (!isAct) {
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button";
+    viewBtn.className = "data-btn";
+    viewBtn.textContent = "View";
+    viewBtn.onclick = () => openPublicProfileModal(u, false);
+    acts.appendChild(viewBtn);
+
+    if (devMode && u._source === "local" && !isAct) {
       const sw = document.createElement("button");
       sw.type = "button";
       sw.className = "data-btn";
@@ -634,6 +853,18 @@ function renderUserDirectory() {
       del.textContent = "Delete";
       del.onclick = () => deleteUser(u.id);
       acts.appendChild(del);
+    } else if (u._source === "saved") {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "data-btn danger-btn";
+      rm.textContent = "Remove";
+      rm.onclick = () => {
+        savedPublicProfiles = savedPublicProfiles.filter((x) => x.id !== u.id);
+        savePublicDirectory();
+        renderUserDirectory();
+        showToast(`Removed ${u.name}`);
+      };
+      acts.appendChild(rm);
     }
     userListEl.appendChild(row);
   }
@@ -641,45 +872,50 @@ function renderUserDirectory() {
 
 function renderUserModal() {
   const u = activeUser();
-  if (!u) return;
   if (userModalDevBadgeEl) userModalDevBadgeEl.hidden = !devMode;
-  if (userModalTabsEl) userModalTabsEl.hidden = !devMode;
+  if (userModalTabsEl) userModalTabsEl.hidden = false;
   if (userDevPermsSection) userDevPermsSection.hidden = !devMode;
-  if (userModalTitleEl) userModalTitleEl.textContent = devMode ? "Users & Profile" : "Your Profile";
+  if (devCreateUserSection) devCreateUserSection.hidden = !devMode;
+  if (userDirHeadingEl) userDirHeadingEl.textContent = devMode ? "All accounts & public profiles" : "Public profiles";
+  if (userModalTitleEl) userModalTitleEl.textContent = devMode ? "Users & Public Profiles" : "Profiles";
   if (userModalDescEl) {
     userModalDescEl.textContent = devMode
-      ? "Manage profiles, roles, avatars, and accounts while in Dev Mode."
-      : "Manage your profile, avatar, and account details.";
+      ? "Manage profiles, public cards, roles, and accounts in Dev Mode."
+      : "Customize your public profile or browse other JaceGPT profiles.";
   }
-  renderAvatarInto(profileAvatarPreviewEl, u);
-  if (avatarSwatchesEl) {
-    avatarSwatchesEl.querySelectorAll(".swatch").forEach((s) => {
-      s.classList.toggle("active", s.dataset.color === u.avatarColor && !u.avatarImg);
-    });
+  if (guestProfileBannerEl) guestProfileBannerEl.hidden = Boolean(u);
+  if (signedInProfileBodyEl) signedInProfileBodyEl.hidden = !u;
+
+  if (u) {
+    renderAvatarInto(profileAvatarPreviewEl, u);
+    if (avatarSwatchesEl) {
+      avatarSwatchesEl.querySelectorAll(".swatch").forEach((s) => {
+        s.classList.toggle("active", s.dataset.color === u.avatarColor && !u.avatarImg);
+      });
+    }
+    if (statChatsEl) statChatsEl.textContent = String((u.chats || []).length);
+    if (statMsgsEl) statMsgsEl.textContent = String(u.messagesSent || 0);
+    if (statTokensEl) statTokensEl.textContent = String(u.tokens || 0);
+    if (statSpentEl) statSpentEl.textContent = String(u.tokensSpent || 0);
+    if (userNameInput) userNameInput.value = u.name || "";
+    if (userHandleInput) userHandleInput.value = u.handle || "";
+    if (userEmailInput) userEmailInput.value = u.email || "";
+    if (userBioInput) userBioInput.value = u.bio || "";
+    if (userPublicCheck) userPublicCheck.checked = u.isPublic !== false;
+    if (userShareBioEl) userShareBioEl.checked = u.shareBio !== false;
+    if (userPlanSelect) userPlanSelect.value = u.plan || "free";
+    if (userCarlCheck) userCarlCheck.checked = Boolean(u.carlAccess);
+    if (userTokInput) userTokInput.value = String(u.tokens || 0);
   }
-  if (statChatsEl) statChatsEl.textContent = String((u.chats || []).length);
-  if (statMsgsEl) statMsgsEl.textContent = String(u.messagesSent || 0);
-  if (statTokensEl) statTokensEl.textContent = String(u.tokens || 0);
-  if (statSpentEl) statSpentEl.textContent = String(u.tokensSpent || 0);
-  if (userNameInput) userNameInput.value = u.name || "";
-  if (userHandleInput) userHandleInput.value = u.handle || "";
-  if (userEmailInput) userEmailInput.value = u.email || "";
-  if (userBioInput) userBioInput.value = u.bio || "";
-  if (userShareBioEl) userShareBioEl.checked = u.shareBio !== false;
-  if (userPlanSelect) userPlanSelect.value = u.plan || "free";
-  if (userCarlCheck) userCarlCheck.checked = Boolean(u.carlAccess);
-  if (userTokInput) userTokInput.value = String(u.tokens || 0);
-  if (devMode) renderUserDirectory();
+  renderUserDirectory();
 }
 
 function openUserModal(tab = "profile") {
   if (!userModal) return;
-  if (!activeUser()) {
-    openAuthModal("signup");
-    return;
-  }
-  syncStateToUser();
-  setUserModalTab(devMode ? tab : "profile");
+  const u = activeUser();
+  if (u) syncStateToUser();
+  const targetTab = !u && tab === "profile" ? "directory" : tab;
+  setUserModalTab(targetTab);
   renderUserModal();
   userModal.hidden = false;
 }
@@ -2515,6 +2751,70 @@ if (userBioInput) {
     saveUsers();
   });
 }
+if (profilesBtn) profilesBtn.addEventListener("click", () => openUserModal("directory"));
+if (guestSignupFromProfileBtn) {
+  guestSignupFromProfileBtn.addEventListener("click", () => {
+    closeUserModal();
+    openAuthModal("signup");
+  });
+}
+if (profileSearchInput) {
+  profileSearchInput.addEventListener("input", renderUserDirectory);
+}
+if (userPublicCheck) {
+  userPublicCheck.addEventListener("change", () => {
+    const u = activeUser();
+    if (!u) return;
+    u.isPublic = userPublicCheck.checked;
+    saveUsers();
+    renderUserDirectory();
+    showToast(u.isPublic ? "Profile is now public" : "Profile set to private");
+  });
+}
+if (copyProfileLinkBtn) {
+  copyProfileLinkBtn.addEventListener("click", () => {
+    const u = activeUser();
+    if (!u) return;
+    const url = buildPublicProfileUrl(u);
+    navigator.clipboard.writeText(url).catch(() => {});
+    showToast("Public profile link copied");
+  });
+}
+if (previewPublicBtn) {
+  previewPublicBtn.addEventListener("click", () => {
+    const u = activeUser();
+    if (!u) return;
+    openPublicProfileModal(u, false);
+  });
+}
+if (closePublicProfileModalBtn) closePublicProfileModalBtn.addEventListener("click", closePublicProfileModal);
+if (publicProfileModal) {
+  publicProfileModal.addEventListener("click", (e) => {
+    if (e.target === publicProfileModal) closePublicProfileModal();
+  });
+}
+if (pubCopyLinkBtn) {
+  pubCopyLinkBtn.addEventListener("click", () => {
+    if (!viewingPublicProfile) return;
+    const url = buildPublicProfileUrl(viewingPublicProfile);
+    navigator.clipboard.writeText(url).catch(() => {});
+    showToast("Public profile link copied");
+  });
+}
+if (pubSaveBtn) {
+  pubSaveBtn.addEventListener("click", () => {
+    if (!viewingPublicProfile) return;
+    const key = (viewingPublicProfile.handle || "").toLowerCase();
+    if (!savedPublicProfiles.some((p) => (p.handle || "").toLowerCase() === key)) {
+      savedPublicProfiles.unshift(toSafePublicProfile(viewingPublicProfile));
+      savePublicDirectory();
+      renderUserDirectory();
+    }
+    pubSaveBtn.hidden = true;
+    showToast(`Saved ${viewingPublicProfile.name} to directory`);
+  });
+}
+
 if (userShareBioEl) {
   userShareBioEl.addEventListener("change", () => {
     const u = activeUser();
@@ -2966,6 +3266,7 @@ if (clearChatsBtn) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (publicProfileModal && !publicProfileModal.hidden) closePublicProfileModal();
     if (ultraModal && !ultraModal.hidden) closeUltraModal();
     if (settingsModal && !settingsModal.hidden) closeSettingsModal();
     if (userModal && !userModal.hidden) closeUserModal();
@@ -3042,3 +3343,11 @@ applySettings();
 syncAccessUI();
 newChat();
 setMode(currentMode);
+
+try {
+  const sharedParam = new URLSearchParams(location.search).get("profile");
+  if (sharedParam) {
+    const shared = decodePublicProfileParam(sharedParam);
+    if (shared) openPublicProfileModal(shared, true);
+  }
+} catch {}

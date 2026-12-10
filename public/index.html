@@ -71,6 +71,11 @@
         </div>
       </div>
 
+      <button type="button" id="profilesBtn" class="sidebar-btn" title="Browse public profiles">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Profiles</span>
+      </button>
+
       <button type="button" id="settingsBtn" class="sidebar-btn" title="Settings (Ctrl+,)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Settings</span>
@@ -356,18 +361,27 @@
     <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
       <button type="button" id="closeUserModal" class="modal-close" aria-label="Close">✕</button>
       <div id="userModalDevBadge" class="modal-badge-row" hidden>
-        <span class="wip-pill">Dev preview · Accounts</span>
+        <span class="wip-pill">Dev · All accounts</span>
       </div>
-      <h2 id="userModalTitle">Your Profile</h2>
-      <p id="userModalDesc" class="modal-desc">Manage your profile, avatar, and account details.</p>
+      <h2 id="userModalTitle">Profiles</h2>
+      <p id="userModalDesc" class="modal-desc">Customize your public profile or browse other JaceGPT profiles.</p>
 
-      <div id="userModalTabs" class="modal-tabs" role="tablist" hidden>
-        <button type="button" class="tab-btn active" data-user-tab="profile">Active profile</button>
-        <button type="button" class="tab-btn" data-user-tab="directory">All users (<span id="userCountBadge">1</span>)</button>
+      <div id="userModalTabs" class="modal-tabs" role="tablist">
+        <button type="button" id="userTabProfileBtn" class="tab-btn active" data-user-tab="profile">My profile</button>
+        <button type="button" id="userTabDirBtn" class="tab-btn" data-user-tab="directory">Public profiles (<span id="userCountBadge">0</span>)</button>
       </div>
 
       <div class="settings-scroll">
         <div id="userTabProfile" class="user-tab-pane">
+          <div id="guestProfileBanner" class="daily-claim-card" hidden>
+            <div>
+              <div class="setting-label">Create your public profile</div>
+              <div class="setting-hint">Sign up with your email to claim a handle, bio, avatar, and shareable link.</div>
+            </div>
+            <button type="button" id="guestSignupFromProfileBtn" class="primary-sm-btn">Sign up</button>
+          </div>
+
+          <div id="signedInProfileBody">
           <section class="settings-group">
             <div class="profile-hero">
               <div id="profileAvatarPreview" class="user-avatar lg">M</div>
@@ -407,13 +421,26 @@
             </div>
 
             <div class="setting-col">
-              <label for="userEmailInput" class="setting-label">Email</label>
+              <label for="userEmailInput" class="setting-label">Email <span class="setting-hint">(private, never shown publicly)</span></label>
               <input id="userEmailInput" class="setting-input" type="email" maxlength="80" placeholder="you@example.com" />
             </div>
 
             <div class="setting-col">
               <label for="userBioInput" class="setting-label">Bio / about me</label>
               <textarea id="userBioInput" class="setting-textarea" rows="2" maxlength="240" placeholder="Short bio or preferences..."></textarea>
+            </div>
+
+            <label class="setting-row check-row">
+              <div>
+                <div class="setting-label">Public profile</div>
+                <div class="setting-hint">Show your display name, handle, avatar, and bio in Public Profiles</div>
+              </div>
+              <input type="checkbox" id="userPublicCheck" checked />
+            </label>
+
+            <div class="data-actions">
+              <button type="button" id="copyProfileLinkBtn" class="data-btn">Copy public link</button>
+              <button type="button" id="previewPublicBtn" class="data-btn">Preview public card</button>
             </div>
 
             <label class="setting-row check-row">
@@ -466,11 +493,12 @@
               <button type="button" id="signOutBtn" class="data-btn danger-btn">Sign out</button>
             </div>
           </section>
+          </div>
         </div>
 
         <div id="userTabDirectory" class="user-tab-pane" hidden>
-          <section class="settings-group">
-            <h3>Create test user</h3>
+          <section id="devCreateUserSection" class="settings-group" hidden>
+            <h3>Create test user (Dev)</h3>
             <form id="createUserForm" class="create-user-form">
               <div class="form-grid-2">
                 <input id="newUserName" class="setting-input" type="text" maxlength="32" placeholder="Display name" required />
@@ -490,7 +518,10 @@
           </section>
 
           <section class="settings-group">
-            <h3>Saved accounts</h3>
+            <div class="setting-slider-head">
+              <h3 id="userDirHeading">Public profiles</h3>
+            </div>
+            <input id="profileSearchInput" class="setting-input" type="search" placeholder="Search profiles by name, @handle, or bio..." aria-label="Search public profiles" />
             <div id="userList" class="user-list"></div>
           </section>
         </div>
@@ -657,6 +688,33 @@
             <div id="devStorageList" class="dev-list"></div>
           </section>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="publicProfileModal" class="modal-backdrop" hidden>
+    <div class="modal public-card-modal" role="dialog" aria-modal="true" aria-labelledby="pubName">
+      <button type="button" id="closePublicProfileModal" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-badge-row">
+        <span class="wip-pill">Public profile</span>
+        <span id="pubPlanBadge" class="wip-pill">Free</span>
+      </div>
+      <div class="pub-header">
+        <div id="pubAvatar" class="user-avatar lg">U</div>
+        <div class="pub-meta">
+          <h2 id="pubName">User</h2>
+          <div id="pubHandle" class="pub-handle">@user</div>
+        </div>
+      </div>
+      <p id="pubBio" class="pub-bio">No bio yet.</p>
+      <div class="user-stats vault-stats">
+        <div class="stat-box"><span class="stat-num" id="pubStatMsgs">0</span><span class="stat-lbl">Messages</span></div>
+        <div class="stat-box"><span class="stat-num" id="pubStatJoined">—</span><span class="stat-lbl">Joined</span></div>
+        <div class="stat-box"><span class="stat-num" id="pubStatStatus">Public</span><span class="stat-lbl">Status</span></div>
+      </div>
+      <div class="data-actions" style="margin-top:14px">
+        <button type="button" id="pubCopyLinkBtn" class="primary-sm-btn">Copy profile link</button>
+        <button type="button" id="pubSaveBtn" class="data-btn" hidden>Save to directory</button>
       </div>
     </div>
   </div>
