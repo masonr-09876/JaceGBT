@@ -182,7 +182,7 @@ body.sidebar-hidden #sidebar { margin-left: -264px; }
 
 .mode-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr auto;
   gap: 3px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -190,6 +190,16 @@ body.sidebar-hidden #sidebar { margin-left: -264px; }
   padding: 3px;
   flex-shrink: 0;
 }
+.mode-close-btn {
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  color: var(--muted);
+  transition: background 0.14s, color 0.14s;
+}
+.mode-close-btn:hover { background: var(--panel-2); color: #e05d5d; }
 .mode-btn {
   background: none;
   border: none;

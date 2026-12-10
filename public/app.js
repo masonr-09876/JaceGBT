@@ -15,9 +15,11 @@ const imgPreview = $("#imgPreview");
 const modelSelect = $("#modelSelect");
 const modeSwitchEl = $("#modeSwitch");
 const modeBtns = document.querySelectorAll(".mode-btn");
+const hideCarlBtn = $("#hideCarlBtn");
 const devPillEl = $("#devPill");
 const devPanelEl = $("#devPanel");
 const devUltraToggle = $("#devUltraToggle");
+const devCarlToggle = $("#devCarlToggle");
 const devHudToggle = $("#devHudToggle");
 const devAddTokenBtn = $("#devAddTokenBtn");
 const devResetTokensBtn = $("#devResetTokensBtn");
@@ -503,7 +505,7 @@ function createDefaultUser() {
     avatarImg: "",
     shareBio: true,
     plan: "dev",
-    carlAccess: true,
+    carlAccess: false,
     tokens,
     redeemedCodes: redeemedCodes.slice(),
     chats: chats.slice(),
@@ -581,11 +583,39 @@ function loadGuestState() {
 if (devMode) ensureUsers();
 if (isSignedIn()) syncUserToState();
 
-const hasCarlAccess = () => {
+const hasCarlAccess = () => Boolean(carlUnlocked);
+
+function hideCarlGPT() {
+  carlUnlocked = false;
   const u = activeUser();
-  if (devMode) return Boolean(u ? u.carlAccess : true);
-  return Boolean(carlUnlocked || (u && u.carlAccess));
-};
+  if (u) {
+    u.carlAccess = false;
+    saveUsers();
+  }
+  try {
+    localStorage.removeItem(CARL_KEY);
+  } catch {}
+  if (voiceModal && !voiceModal.hidden && currentMode === "carl") closeVoiceModal();
+  setMode("jace");
+  syncAccessUI();
+  if (ultraModal && !ultraModal.hidden) renderUltraModels();
+  showToast("CarlGPT hidden");
+}
+
+function showCarlGPT(switchNow = true) {
+  carlUnlocked = true;
+  const u = activeUser();
+  if (u) {
+    u.carlAccess = true;
+    saveUsers();
+  }
+  try {
+    localStorage.setItem(CARL_KEY, "1");
+  } catch {}
+  syncAccessUI();
+  if (switchNow) setMode("carl");
+  if (ultraModal && !ultraModal.hidden) renderUltraModels();
+}
 const hasUnlimitedUltra = () => {
   const u = activeUser();
   if (u && u.plan === "ultra") return true;
@@ -1145,6 +1175,12 @@ function buildCommandItems() {
       label: currentMode === "carl" ? "Switch to JaceGPT mode" : "Switch to CarlGPT mode",
       sub: "Mode",
       run: () => setMode(currentMode === "carl" ? "jace" : "carl"),
+    });
+    items.push({
+      group: "Actions",
+      label: "Hide / close CarlGPT",
+      sub: "Hide",
+      run: () => hideCarlGPT(),
     });
   }
   if (devMode) {
@@ -2390,6 +2426,7 @@ function syncAccessUI() {
   if (devPillEl) devPillEl.hidden = !devMode;
   if (devPanelEl) devPanelEl.hidden = !devMode;
   if (devUltraToggle) devUltraToggle.checked = devUltra;
+  if (devCarlToggle) devCarlToggle.checked = hasCarlAccess();
   if (devHudToggle) devHudToggle.checked = devHudEnabled;
   if (modeSwitchEl) modeSwitchEl.hidden = !hasCarlAccess();
   if (!hasCarlAccess() && currentMode === "carl") {
@@ -3095,26 +3132,16 @@ function handleSecretCode(rawText) {
     renderHistory();
     input.value = "";
     autosize();
-    addSystemNotice("Dev Mode unlocked. CarlGPT, Users & Profiles, Dev Console (Ctrl+Shift+D), and unlimited Ultra models are enabled.");
+    addSystemNotice("Dev Mode unlocked. Users & Profiles, Dev Console (Ctrl+Shift+D), and unlimited Ultra models are enabled.");
     showToast("Dev Mode unlocked");
     devLog("DEV", "Dev Mode unlocked");
     return true;
   }
   if (code === CARL_CODE) {
-    carlUnlocked = true;
-    const u = activeUser();
-    if (u) {
-      u.carlAccess = true;
-      saveUsers();
-    }
-    try {
-      localStorage.setItem(CARL_KEY, "1");
-    } catch {}
-    syncAccessUI();
-    setMode("carl");
+    showCarlGPT(true);
     input.value = "";
     autosize();
-    addSystemNotice("CarlGPT unlocked.");
+    addSystemNotice("CarlGPT unlocked. Click ✕ on the switcher anytime to hide it.");
     showToast("CarlGPT unlocked");
     devLog("CODE", "CarlGPT unlocked via code");
     return true;
@@ -3739,12 +3766,22 @@ if (userShareBioEl) {
     saveUsers();
   });
 }
+if (hideCarlBtn) hideCarlBtn.addEventListener("click", hideCarlGPT);
+if (devCarlToggle) {
+  devCarlToggle.addEventListener("change", () => {
+    if (devCarlToggle.checked) {
+      showCarlGPT(true);
+      showToast("CarlGPT shown");
+    } else {
+      hideCarlGPT();
+    }
+  });
+}
 if (userPlanSelect) {
   userPlanSelect.addEventListener("change", () => {
     const u = activeUser();
     if (!u || !devMode) return;
     u.plan = userPlanSelect.value;
-    if (u.plan === "dev") u.carlAccess = true;
     saveUsers();
     syncAccessUI();
     setMode(hasCarlAccess() ? currentMode : "jace");
@@ -3756,10 +3793,8 @@ if (userCarlCheck) {
   userCarlCheck.addEventListener("change", () => {
     const u = activeUser();
     if (!u || !devMode) return;
-    u.carlAccess = userCarlCheck.checked;
-    saveUsers();
-    syncAccessUI();
-    setMode(hasCarlAccess() ? currentMode : "jace");
+    if (userCarlCheck.checked) showCarlGPT(false);
+    else hideCarlGPT();
   });
 }
 const setActiveUserTokens = (val) => {

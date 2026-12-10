@@ -22,6 +22,7 @@
     <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode" hidden>
       <button type="button" class="mode-btn active" data-mode="jace">JaceGPT</button>
       <button type="button" class="mode-btn" data-mode="carl">CarlGPT</button>
+      <button type="button" id="hideCarlBtn" class="mode-close-btn" title="Hide CarlGPT" aria-label="Hide CarlGPT">✕</button>
     </div>
 
     <button id="newChat" class="new-chat" title="New chat (Ctrl+K)">
@@ -62,6 +63,10 @@
           <label class="dev-toggle">
             <input type="checkbox" id="devUltraToggle" checked />
             <span>Unlimited Ultra</span>
+          </label>
+          <label class="dev-toggle">
+            <input type="checkbox" id="devCarlToggle" />
+            <span>Show CarlGPT</span>
           </label>
           <label class="dev-toggle">
             <input type="checkbox" id="devHudToggle" />
@@ -490,7 +495,7 @@
             <label class="setting-row check-row">
               <div>
                 <div class="setting-label">Share profile with AI</div>
-                <div class="setting-hint">Let JaceGPT &amp; CarlGPT know your display name and bio</div>
+                <div class="setting-hint">Let JaceGPT know your display name and bio</div>
               </div>
               <input type="checkbox" id="userShareBio" checked />
             </label>
