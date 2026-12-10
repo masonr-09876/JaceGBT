@@ -201,6 +201,14 @@ const cmdPaletteBtn = $("#cmdPaletteBtn");
 const cmdModal = $("#cmdModal");
 const cmdInputEl = $("#cmdInput");
 const cmdListEl = $("#cmdList");
+const secretOverlayEl = $("#secretOverlay");
+const closeSecretOverlayBtn = $("#closeSecretOverlay");
+const secretDoneBtn = $("#secretDoneBtn");
+const secretTitleEl = $("#secretTitle");
+const secretSubtitleEl = $("#secretSubtitle");
+const secretFrameEl = $("#secretFrame");
+const secretDirectLinkEl = $("#secretDirectLink");
+const secretCanvasEl = $("#secretCanvas");
 const settingsBtn = $("#settingsBtn");
 const topSettingsBtn = $("#topSettingsBtn");
 const settingsModal = $("#settingsModal");
@@ -2879,6 +2887,180 @@ function regenerateLast() {
   send(prevUser.text || "");
 }
 
+// ---------- Hidden Secrets ----------
+const HIDDEN_SECRETS_KEY = "jacegbt.secretsFound";
+let hiddenSecretsFound = [];
+try {
+  const parsedSec = JSON.parse(localStorage.getItem(HIDDEN_SECRETS_KEY) || "[]");
+  if (Array.isArray(parsedSec)) hiddenSecretsFound = parsedSec;
+} catch {}
+let secretMatrixRaf = 0;
+let secretMatrixTimer = 0;
+
+function claimSecretToken(secretId, amount = 1) {
+  if (hiddenSecretsFound.includes(secretId)) return false;
+  hiddenSecretsFound.push(secretId);
+  try {
+    localStorage.setItem(HIDDEN_SECRETS_KEY, JSON.stringify(hiddenSecretsFound));
+  } catch {}
+  tokens += amount;
+  saveTokens();
+  return true;
+}
+
+function playSecretFanfare(notes = [523.25, 659.25, 783.99, 1046.5]) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + i * 0.085);
+      gain.gain.setValueAtTime(0.06, now + i * 0.085);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.085);
+      osc.stop(now + i * 0.085 + 0.19);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 900);
+  } catch {}
+}
+
+function openSecretMedia({ title, subtitle, embedUrl, directUrl }) {
+  if (!secretOverlayEl) return;
+  if (secretTitleEl) secretTitleEl.textContent = title || "Secret Unlocked";
+  if (secretSubtitleEl) secretSubtitleEl.textContent = subtitle || "";
+  if (secretFrameEl) secretFrameEl.src = embedUrl;
+  if (secretDirectLinkEl) secretDirectLinkEl.href = directUrl || embedUrl;
+  secretOverlayEl.hidden = false;
+}
+
+function closeSecretMedia() {
+  if (secretFrameEl) secretFrameEl.src = "about:blank";
+  if (secretOverlayEl) secretOverlayEl.hidden = true;
+}
+
+function stopMatrixEffect() {
+  if (secretMatrixRaf) {
+    cancelAnimationFrame(secretMatrixRaf);
+    secretMatrixRaf = 0;
+  }
+  if (secretMatrixTimer) {
+    clearTimeout(secretMatrixTimer);
+    secretMatrixTimer = 0;
+  }
+  if (secretCanvasEl) secretCanvasEl.hidden = true;
+}
+
+function runMatrixEffect() {
+  if (!secretCanvasEl || settings.reduceMotion) return;
+  stopMatrixEffect();
+  secretCanvasEl.hidden = false;
+  const ctx = secretCanvasEl.getContext("2d");
+  if (!ctx) return;
+  const w = (secretCanvasEl.width = window.innerWidth);
+  const h = (secretCanvasEl.height = window.innerHeight);
+  const size = 16;
+  const cols = Math.floor(w / size);
+  const drops = Array(cols).fill(1);
+  const chars = "01JACEGPTCARLULTRA$#%&";
+  let last = 0;
+
+  const draw = (ts) => {
+    if (ts - last > 42) {
+      last = ts;
+      ctx.fillStyle = "rgba(10, 10, 10, 0.14)";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#62d48b";
+      ctx.font = `${size}px monospace`;
+      for (let i = 0; i < drops.length; i++) {
+        const ch = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(ch, i * size, drops[i] * size);
+        if (drops[i] * size > h && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      }
+    }
+    secretMatrixRaf = requestAnimationFrame(draw);
+  };
+  secretMatrixRaf = requestAnimationFrame(draw);
+  secretMatrixTimer = setTimeout(stopMatrixEffect, 5500);
+}
+
+function runBarrelRoll() {
+  if (settings.reduceMotion) return;
+  document.body.classList.remove("secret-roll");
+  void document.body.offsetWidth;
+  document.body.classList.add("secret-roll");
+  setTimeout(() => document.body.classList.remove("secret-roll"), 950);
+}
+
+function triggerKonamiSecret() {
+  const claimed = claimSecretToken("KONAMI", 1);
+  playSecretFanfare();
+  showToast(claimed ? "Secret found: +1 token" : "Konami secret replayed");
+  if (claimed) addSystemNotice("Hidden secret unlocked: +1 Ultra token added.");
+}
+
+function handleHiddenSecret(rawText) {
+  const code = (rawText || "").trim().toUpperCase();
+  if (code === "KEYS") {
+    const claimed = claimSecretToken("KEYS", 1);
+    playSecretFanfare([440, 554.37, 659.25, 880]);
+    openSecretMedia({
+      title: "KEYS",
+      subtitle: claimed
+        ? "+1 Ultra token added to your balance."
+        : "Secret video replayed (token already claimed).",
+      embedUrl: "https://jumpshare.com/embed/ENMaHR4vGIV7600JJZEd",
+      directUrl: "https://jumpshare.com/s/ENMaHR4vGIV7600JJZEd",
+    });
+    showToast(claimed ? "Secret KEYS: +1 token" : "Playing KEYS");
+    return {
+      ok: true,
+      claimed,
+      message: claimed
+        ? `Secret KEYS unlocked: +1 token added (balance: ${formatTokens(tokens).toLowerCase()}).`
+        : "Playing secret KEYS.",
+    };
+  }
+  if (code === "MATRIX") {
+    const claimed = claimSecretToken("MATRIX", 1);
+    playSecretFanfare([329.63, 440, 523.25]);
+    runMatrixEffect();
+    showToast(claimed ? "Entered the Matrix · +1 token" : "Entered the Matrix");
+    return {
+      ok: true,
+      claimed,
+      message: claimed ? "Secret unlocked: +1 token added." : "Matrix replay triggered.",
+    };
+  }
+  if (code === "BARRELROLL" || code === "DO A BARREL ROLL") {
+    playSecretFanfare([587.33, 783.99]);
+    runBarrelRoll();
+    showToast("Nice flip");
+    return { ok: true, claimed: false, message: "Barrel roll." };
+  }
+  if (code === "KONAMI") {
+    triggerKonamiSecret();
+    return { ok: true, claimed: false, message: "Konami secret triggered." };
+  }
+  if (code === "NIGHTFALL") {
+    const claimed = claimSecretToken("NIGHTFALL", 1);
+    playSecretFanfare([293.66, 369.99, 440, 587.33]);
+    showToast(claimed ? "Nightfall secret · +1 token" : "Nightfall secret");
+    return {
+      ok: true,
+      claimed,
+      message: claimed ? "Secret unlocked: +1 token added." : "Nightfall secret already claimed.",
+    };
+  }
+  return null;
+}
+
 function handleSecretCode(rawText) {
   const code = rawText.trim().toUpperCase();
   if (code === DEV_CODE) {
@@ -2917,6 +3099,12 @@ function handleSecretCode(rawText) {
     addSystemNotice("CarlGPT unlocked.");
     showToast("CarlGPT unlocked");
     devLog("CODE", "CarlGPT unlocked via code");
+    return true;
+  }
+  const hiddenRes = handleHiddenSecret(code);
+  if (hiddenRes) {
+    input.value = "";
+    autosize();
     return true;
   }
   const tokenRes = redeemTokenCode(code);
@@ -3909,6 +4097,12 @@ if (redeemForm) {
       closeUltraModal();
       return;
     }
+    const hiddenRes = handleHiddenSecret(upper);
+    if (hiddenRes) {
+      if (redeemInput) redeemInput.value = "";
+      closeUltraModal();
+      return;
+    }
     const res = redeemTokenCode(raw);
     if (redeemFeedbackEl) {
       redeemFeedbackEl.hidden = false;
@@ -4055,8 +4249,35 @@ if (cmdInputEl) {
   });
 }
 
+if (closeSecretOverlayBtn) closeSecretOverlayBtn.addEventListener("click", closeSecretMedia);
+if (secretDoneBtn) secretDoneBtn.addEventListener("click", closeSecretMedia);
+if (secretOverlayEl) {
+  secretOverlayEl.addEventListener("click", (e) => {
+    if (e.target === secretOverlayEl) closeSecretMedia();
+  });
+}
+if (secretCanvasEl) secretCanvasEl.addEventListener("click", stopMatrixEffect);
+
+const KONAMI_SEQ = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+let konamiPos = 0;
+
 document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === KONAMI_SEQ[konamiPos]) {
+      konamiPos += 1;
+      if (konamiPos === KONAMI_SEQ.length) {
+        konamiPos = 0;
+        triggerKonamiSecret();
+      }
+    } else {
+      konamiPos = k === KONAMI_SEQ[0] ? 1 : 0;
+    }
+  }
   if (e.key === "Escape") {
+    if (secretCanvasEl && !secretCanvasEl.hidden) stopMatrixEffect();
+    if (secretOverlayEl && !secretOverlayEl.hidden) closeSecretMedia();
     if (cmdModal && !cmdModal.hidden) closeCmdPalette();
     if (voiceModal && !voiceModal.hidden) closeVoiceModal();
     if (publicProfileModal && !publicProfileModal.hidden) closePublicProfileModal();

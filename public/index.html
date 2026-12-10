@@ -823,6 +823,26 @@
     </div>
   </div>
 
+  <div id="secretOverlay" class="modal-backdrop secret-backdrop" hidden>
+    <div class="modal secret-modal" role="dialog" aria-modal="true" aria-labelledby="secretTitle">
+      <button type="button" id="closeSecretOverlay" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-badge-row">
+        <span class="wip-pill ultra-pill">Secret unlocked</span>
+      </div>
+      <h2 id="secretTitle">Secret Found</h2>
+      <p id="secretSubtitle" class="modal-desc"></p>
+      <div class="secret-frame-wrap">
+        <iframe id="secretFrame" class="secret-frame" src="about:blank" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="secret-foot">
+        <a id="secretDirectLink" class="data-btn" href="#" target="_blank" rel="noopener noreferrer">Open directly</a>
+        <button type="button" id="secretDoneBtn" class="primary-sm-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="secretCanvas" class="secret-canvas" hidden></canvas>
+
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <script src="config.js"></script>

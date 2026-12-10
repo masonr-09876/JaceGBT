@@ -1765,6 +1765,50 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
   .cmd-trigger-btn span, .cmd-trigger-btn kbd { display: none; }
 }
 
+/* Hidden Secrets Overlay & Effects */
+.secret-backdrop { z-index: 75; background: rgba(0, 0, 0, 0.8); }
+.secret-modal { max-width: 760px; width: 100%; }
+.secret-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #080808;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.secret-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.secret-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.secret-foot a { text-decoration: none; }
+.secret-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 90;
+  pointer-events: auto;
+  cursor: pointer;
+}
+body.secret-roll {
+  animation: barrelRoll 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes barrelRoll {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 /* Toasts */
 .toast-stack {
   position: fixed;
